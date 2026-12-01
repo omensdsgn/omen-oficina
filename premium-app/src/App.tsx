@@ -10,6 +10,8 @@ import { CommsPanel } from './ui/CommsPanel';
 import { AgentPanel } from './ui/AgentPanel';
 import { Bandeja } from './ui/Bandeja';
 import { ChatWindow } from './ui/ChatWindow';
+import { Charla } from './ui/Charla';
+import { EN_NUBE } from './core/omen';
 import { AssignModal, ManagerModal, MeetingModal, WhiteboardModal } from './ui/Modals';
 import { LifeHud, PauseMenu } from './ui/LifeHud';
 
@@ -58,7 +60,7 @@ export default function App() {
         <div className="absolute inset-0"><OfficeScene /></div>
         {mode === 'life' && <LifeHud />}
         <div className="pointer-events-none fixed bottom-20 left-1/2 z-30 -translate-x-1/2">
-          <AnimatePresence>{chatWith && <ChatWindow key={chatWith} id={chatWith} />}</AnimatePresence>
+          <AnimatePresence>{chatWith && (EN_NUBE ? <Charla key={chatWith} id={chatWith} /> : <ChatWindow key={chatWith} id={chatWith} />)}</AnimatePresence>
         </div>
       </div>
     );
@@ -109,7 +111,7 @@ export default function App() {
       {mode === 'life' && <LifeHud />}
 
       <div className="pointer-events-none fixed bottom-20 left-1/2 z-30 -translate-x-1/2">
-        <AnimatePresence>{chatWith && <ChatWindow key={chatWith} id={chatWith} />}</AnimatePresence>
+        <AnimatePresence>{chatWith && (EN_NUBE ? <Charla key={chatWith} id={chatWith} /> : <ChatWindow key={chatWith} id={chatWith} />)}</AnimatePresence>
       </div>
 
       <AnimatePresence>

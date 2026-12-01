@@ -7,7 +7,7 @@ type Item = { id: string; titulo: string; tipo?: string; red?: string; resumen?:
 type Decision = { id: string; decision: 'aprobar' | 'cambios' | 'descartar' | 'pedido'; nota?: string | null; ts: number; aplicada: number };
 type Datos = { bandeja: { items: Item[]; ts: number | null }; resumenes: { texto: string; ts: number }[]; decisiones: Decision[] };
 
-const EN_NUBE = (() => { try { return !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || new URLSearchParams(location.search).has('cloud'); } catch { return false; } })();
+import { EN_NUBE, useOmen } from '../core/omen';
 const LIMA = '#A3D801';
 const hora = (ts: number) => new Date(ts).toLocaleString('es-AR', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
 const ETIQUETA: Record<Decision['decision'], string> = { aprobar: 'Aprobada', cambios: 'Cambios pedidos', descartar: 'Descartada', pedido: 'Pedido' };
@@ -29,7 +29,7 @@ export function Bandeja({ fill = false }: { fill?: boolean }) {
     try {
       const r = await fetch('/api/bandeja/pedido', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ texto: t }) });
       const j = r.ok ? await r.json() : null;
-      setAviso(!j ? 'No se pudo enviar. Probá de nuevo.' : j.lanzado ? 'Listo: el equipo ya arrancó con tu pedido. Lo ves trabajar en la oficina.' : 'Anotado: el equipo lo hace en su próxima corrida.');
+      setAviso(!j ? 'No se pudo enviar. Probá de nuevo.' : j.lanzado ? 'Listo: el equipo ya arrancó con tu pedido. Lo ves trabajar en la oficina.' : 'Anotado: el equipo lo hace en la próxima corrida (días hábiles 8:47).');
       if (j) setPedido('');
       cargar();
     } finally { setEnviando(null); }
@@ -51,7 +51,15 @@ export function Bandeja({ fill = false }: { fill?: boolean }) {
   };
 
   const cargar = useCallback(() => {
-    fetch('/api/bandeja', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => d && setDatos(d)).catch(() => {});
+    fetch('/api/bandeja', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d: Datos | null) => {
+      if (!d) return;
+      setDatos(d);
+      // cada pendiente le pertenece a un agente: las ideas a Ideas y copy, las piezas a Diseño
+      const decididas = new Set(d.decisiones.map((x) => x.id));
+      const rev: Record<string, number> = {};
+      for (const it of d.bandeja.items) if (!decididas.has(it.id)) { const r = /pieza/i.test(it.tipo ?? '') ? 'diseno' : 'ideas-copy'; rev[r] = (rev[r] ?? 0) + 1; }
+      useOmen.getState().setRevision(rev);
+    }).catch(() => {});
   }, []);
   useEffect(() => {
     if (!EN_NUBE) return;

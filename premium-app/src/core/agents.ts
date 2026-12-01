@@ -50,19 +50,20 @@ export function initialAgents(): Record<AgentId, Agent> {
 }
 
 export const STATUS_LABEL: Record<Agent['status'], string> = {
-  idle: 'Idle',
-  thinking: 'Thinking',
-  working: 'Working',
-  completed: 'Completed',
+  idle: 'Libre',
+  thinking: 'Pensando',
+  working: 'Trabajando',
+  completed: 'Terminó',
   error: 'Error',
-  paused: 'Paused',
+  paused: 'En pausa',
 };
 
+// OMEN: colores que se distinguen de un vistazo. Lima = trabajando (el color de la marca: lo que importa).
 export const STATUS_COLOR: Record<Agent['status'], string> = {
-  idle: '#8b93a7',
-  thinking: '#fbbf24',
-  working: '#22c55e',
-  completed: '#38bdf8',
-  error: '#ef4444',
-  paused: '#a78bfa',
+  idle: '#7d8597',
+  thinking: '#ffc83d',
+  working: '#A3D801',
+  completed: '#4cc9f0',
+  error: '#ff5a5f',
+  paused: '#b388ff',
 };

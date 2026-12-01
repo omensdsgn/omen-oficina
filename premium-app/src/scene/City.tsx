@@ -5,6 +5,7 @@ import { useMemo } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { LITE } from '../core/lite';
+import { useOmen } from '../core/omen';
 
 /** Losa del piso: un poco más grande que el edificio, para la terraza y el balcón. */
 export const SLAB = { minX: -28, maxX: 33, minZ: -19, maxZ: 20.5 };
@@ -14,17 +15,17 @@ const RAIL_H = 1.1;
 const rnd = (i: number) => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 
 /** Fachada nocturna: grilla de ventanas, algunas encendidas (cálidas o frías), la mayoría apagadas. */
-function windowTexture(seed: number) {
+function windowTexture(seed: number, dia = false) {
   const W = LITE ? 256 : 512, cols = 16, rows = 32;
   const c = document.createElement('canvas');
   c.width = W; c.height = W;
   const g = c.getContext('2d')!;
-  g.fillStyle = '#0c1018';
+  g.fillStyle = dia ? '#9aa5b1' : '#0c1018';
   g.fillRect(0, 0, W, W);
   const cw = W / cols, ch = W / rows;
   for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
     const r = rnd(seed + x * 31 + y * 977);
-    g.fillStyle = r > 0.86 ? (r > 0.96 ? '#a9c4ff' : '#ffd49a') : r > 0.5 ? '#1b2333' : '#141a26';
+    g.fillStyle = dia ? (r > 0.7 ? '#c9d8e6' : r > 0.35 ? '#5f7488' : '#4a5d70') : r > 0.86 ? (r > 0.96 ? '#a9c4ff' : '#ffd49a') : r > 0.5 ? '#1b2333' : '#141a26';
     g.fillRect(x * cw + cw * 0.18, y * ch + ch * 0.2, cw * 0.64, ch * 0.62);
   }
   const t = new THREE.CanvasTexture(c);
@@ -75,14 +76,16 @@ function cityGeometry() {
 }
 
 export function City() {
+  const dia = useOmen((o) => o.dia);
   const { geo, mat, tower } = useMemo(() => {
-    const tex = windowTexture(1);
+    const tex = windowTexture(1, dia);
     // sin luces: la textura ya trae las ventanas encendidas; el color por vértice apaga las torres lejanas
-    const mat = new THREE.MeshBasicMaterial({ map: tex, vertexColors: true });
+    // de día no se apagan por distancia: la bruma clara las funde con el cielo
+    const mat = new THREE.MeshBasicMaterial({ map: tex, vertexColors: !dia });
     // los pisos de abajo de nuestra propia torre
     const tower = towerBox(SLAB.maxX - SLAB.minX - 2, -BASE_Y - 0.6, SLAB.maxZ - SLAB.minZ - 2, (SLAB.minX + SLAB.maxX) / 2, BASE_Y, (SLAB.minZ + SLAB.maxZ) / 2, 0.55);
     return { geo: cityGeometry(), mat, tower };
-  }, []);
+  }, [dia]);
   return (
     <group>
       <mesh geometry={geo} material={mat} />
@@ -90,7 +93,7 @@ export function City() {
       {/* la calle, abajo */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, BASE_Y, 0]}>
         <planeGeometry args={[420, 420]} />
-        <meshStandardMaterial color="#0a0e16" roughness={1} />
+        <meshStandardMaterial color={dia ? '#8c949c' : '#0a0e16'} roughness={1} />
       </mesh>
     </group>
   );

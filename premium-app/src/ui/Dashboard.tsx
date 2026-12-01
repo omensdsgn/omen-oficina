@@ -2,11 +2,13 @@ import { useMemo, useState } from 'react';
 import { useOffice, selectProject } from '../store/useOffice';
 import { AGENT_IDS } from '../core/types';
 import { PROFILES } from '../core/agents';
+import { EN_NUBE } from '../core/omen';
 import { AgentBadge, Btn, Progress, Section, StatusPill, clock } from './common';
 
 const EXAMPLES = ['Create a modern e-commerce website.', 'Build an admin dashboard with charts', 'Landing page for a coffee brand'];
 
 function TaskInput() {
+  if (EN_NUBE) return null; // OMEN: en la nube los pedidos van por la bandeja
   const [text, setText] = useState('');
   const submit = useOffice((s) => s.submitProject);
   const project = useOffice(selectProject);
@@ -45,10 +47,10 @@ function Stats() {
   const completed = list.filter((t) => t.status === 'completed').length;
   const pct = Math.round(project?.progress ?? 0);
   const cards = [
-    { label: 'Active Agents', value: `${active}/${staffed}`, color: '#22c55e' },
-    { label: 'Running Tasks', value: running, color: '#fbbf24' },
-    { label: 'Completed Tasks', value: completed, color: '#38bdf8' },
-    { label: 'Project Progress', value: `${pct}%`, color: '#7c9cff' },
+    { label: 'Trabajando', value: `${active}/${staffed}`, color: '#A3D801' },
+    { label: 'Tareas en curso', value: running, color: '#ffc83d' },
+    { label: 'Terminadas', value: completed, color: '#4cc9f0' },
+    { label: 'Avance', value: `${pct}%`, color: '#fafaf8' },
   ];
   return (
     <div className="grid grid-cols-2 gap-2">
@@ -60,7 +62,7 @@ function Stats() {
       ))}
       <div className="panel col-span-2 px-3 py-2.5">
         <div className="mb-1.5 flex items-center justify-between text-[12px]">
-          <span className="truncate font-semibold">{project ? project.title : 'No project yet'}</span>
+          <span className="truncate font-semibold">{project ? project.title : 'Sin tarea en curso'}</span>
           <span className="ml-2 shrink-0 rounded px-1.5 py-0.5 text-[10.5px] font-bold uppercase text-muted">{project?.status ?? 'idle'}</span>
         </div>
         <Progress value={pct} color={project?.status === 'completed' ? '#22c55e' : '#7c9cff'} h={8} />
@@ -75,7 +77,7 @@ function AgentActivity() {
   const select = useOffice((s) => s.select);
   const selected = useOffice((s) => s.selectedId);
   return (
-    <Section title="Agent Activity">
+    <Section title="Equipo">
       <div className="flex flex-col gap-1">
         {AGENT_IDS.filter((id) => !agents[id].vacant).map((id) => {
           const a = agents[id];
@@ -90,7 +92,7 @@ function AgentActivity() {
                   <StatusPill status={a.status} />
                 </div>
                 <div className="mt-1 flex items-center gap-2">
-                  <span className="truncate text-[11px] text-muted">{t ? t.title : a.place === 'meeting' ? 'In the meeting room' : a.place === 'coffee' ? 'Coffee break' : a.place === 'security' ? 'In Cyber Security' : '—'}</span>
+                  <span className="truncate text-[11px] text-muted">{t ? t.title : a.place === 'meeting' ? 'En reunión' : a.place === 'coffee' ? '☕ En descanso' : a.place === 'security' ? 'En el estudio' : 'En su escritorio'}</span>
                 </div>
                 {t && <div className="mt-1"><Progress value={t.progress} color={a.color} h={4} /></div>}
               </div>
@@ -107,12 +109,12 @@ function Timeline() {
   const project = useOffice(selectProject);
   const select = useOffice((s) => s.select);
   const list = useMemo(() => (project ? project.taskIds.map((i) => tasks[i]).filter(Boolean) : Object.values(tasks)), [project, tasks]);
-  if (!list.length) return <Section title="Task Timeline"><p className="text-[12px] text-muted">Tasks appear here once the manager splits the project.</p></Section>;
+  if (!list.length) return <Section title="Tareas"><p className="text-[12px] text-muted">Aparecen cuando Dirección reparte el trabajo.</p></Section>;
   const start = Math.min(...list.map((t) => t.startedAt ?? t.createdAt));
   const end = Math.max(Date.now(), ...list.map((t) => t.completedAt ?? Date.now()));
   const span = Math.max(1, end - start);
   return (
-    <Section title="Task Timeline" right={<span className="text-[11px] text-muted">{list.filter((t) => t.status === 'completed').length}/{list.length} done</span>}>
+    <Section title="Tareas" right={<span className="text-[11px] text-muted">{list.filter((t) => t.status === 'completed').length}/{list.length} hechas</span>}>
       <div className="scroll-thin flex max-h-56 flex-col gap-1 overflow-y-auto pr-1">
         {list.map((t) => {
           const s0 = t.startedAt ? ((t.startedAt - start) / span) * 100 : 0;
@@ -141,9 +143,9 @@ function RecentLog() {
   const logs = useOffice((s) => s.logs);
   const recent = logs.filter((l) => l.kind !== 'status').slice(-7).reverse();
   return (
-    <Section title="Recent activity">
+    <Section title="Actividad reciente">
       <div className="flex flex-col gap-1">
-        {recent.length === 0 && <p className="text-[12px] text-muted">Nothing yet.</p>}
+        {recent.length === 0 && <p className="text-[12px] text-muted">Nada todavía.</p>}
         {recent.map((l) => (
           <div key={l.id} className="flex items-baseline gap-2 text-[11.5px]">
             <span className="shrink-0 font-mono text-[10.5px] text-muted">{clock(l.ts)}</span>

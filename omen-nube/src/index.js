@@ -15,6 +15,7 @@ export class Sala extends DurableObject {
     ctx.storage.sql.exec(`
       CREATE TABLE IF NOT EXISTS eventos (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, hook TEXT NOT NULL, data TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS estado (k TEXT PRIMARY KEY, v TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS charla (id TEXT PRIMARY KEY, agente TEXT NOT NULL, de TEXT NOT NULL, texto TEXT NOT NULL, ts INTEGER NOT NULL, respondida INTEGER NOT NULL DEFAULT 0);
       CREATE TABLE IF NOT EXISTS decisiones (id TEXT PRIMARY KEY, decision TEXT NOT NULL, nota TEXT, ts INTEGER NOT NULL, aplicada INTEGER NOT NULL DEFAULT 0);
     `);
     // los "ping" del navegador se contestan sin despertar al objeto
@@ -61,6 +62,34 @@ export class Sala extends DurableObject {
       this.ctx.storage.sql.exec(`INSERT INTO decisiones (id, decision, nota, ts, aplicada) VALUES (?, 'pedido', ?, ?, 0)`, id, t, Date.now());
       this.avisar({ hook: 'Pedido', id, ts: Date.now() });
       return Response.json({ ok: true, id });
+    }
+
+    // ---- Charla con cada agente (historial guardado acá) ----
+    if (url.pathname === '/api/charla' && req.method === 'GET') {
+      const agente = url.searchParams.get('agente') || '';
+      const mensajes = this.ctx.storage.sql.exec(`SELECT id, de, texto, ts, respondida FROM charla WHERE agente = ? ORDER BY ts DESC LIMIT 80`, agente).toArray().reverse();
+      return Response.json({ mensajes });
+    }
+    if (url.pathname === '/api/charla' && req.method === 'POST') {
+      const { agente, texto } = await req.json();
+      const t = String(texto || '').trim().slice(0, 4000);
+      if (!agente || !t) return new Response('Falta el agente o el texto', { status: 400 });
+      const id = `m:${Date.now()}`;
+      this.ctx.storage.sql.exec(`INSERT INTO charla (id, agente, de, texto, ts, respondida) VALUES (?, ?, 'matias', ?, ?, 0)`, id, String(agente).slice(0, 60), t, Date.now());
+      this.avisar({ hook: 'Charla', agente, ts: Date.now() });
+      return Response.json({ ok: true, id });
+    }
+    if (url.pathname === '/api/ingest/consultas' && req.method === 'GET') {
+      const pendientes = this.ctx.storage.sql.exec(`SELECT id, agente, texto, ts FROM charla WHERE de = 'matias' AND respondida = 0 ORDER BY ts`).toArray();
+      return Response.json({ consultas: pendientes });
+    }
+    if (url.pathname === '/api/ingest/consultas/respuesta' && req.method === 'POST') {
+      const { id, agente, texto } = await req.json();
+      if (!id || !agente || !texto) return new Response('Falta id, agente o texto', { status: 400 });
+      this.ctx.storage.sql.exec(`UPDATE charla SET respondida = 1 WHERE id = ?`, String(id));
+      this.ctx.storage.sql.exec(`INSERT INTO charla (id, agente, de, texto, ts, respondida) VALUES (?, ?, 'agente', ?, ?, 1)`, `r:${Date.now()}`, String(agente).slice(0, 60), String(texto).slice(0, 8000), Date.now());
+      this.avisar({ hook: 'Charla', agente, ts: Date.now() });
+      return Response.json({ ok: true });
     }
 
     // ---- Lado del equipo (con la clave, por /api/ingest/...) ----
@@ -202,21 +231,21 @@ export default {
     // todo lo demás solo con sesión de Access
     if (!(await accesoValido(req, env))) return new Response('Acceso restringido', { status: 403 });
 
-    if (url.pathname === '/api/bandeja/pedido' && req.method === 'POST') {
+    // la charla con un agente sí puede arrancar al instante, si Matías configuró el disparador de "OMEN · Consultas"
+    if (url.pathname === '/api/charla' && req.method === 'POST') {
       const res = await sala.fetch(req);
       if (!res.ok) return res;
       const { id } = await res.json();
-      // si Matías configuró el disparador de la tarea (RUTINA_URL + RUTINA_TOKEN), el equipo arranca ya
-      let lanzado = false, sesion = null;
-      if (env.RUTINA_URL && env.RUTINA_TOKEN) {
-        const r = await fetch(env.RUTINA_URL, {
+      let lanzado = false;
+      if (env.CONSULTAS_URL && env.CONSULTAS_TOKEN) {
+        const r = await fetch(env.CONSULTAS_URL, {
           method: 'POST',
-          headers: { authorization: `Bearer ${env.RUTINA_TOKEN}`, 'anthropic-version': '2026-10-21', 'content-type': 'application/json' },
-          body: JSON.stringify({ text: 'Matías hizo un pedido desde la oficina. Cumplilo primero (lo trae `node herramientas/oficina.mjs decisiones`), después seguí la rutina.' }),
+          headers: { authorization: `Bearer ${env.CONSULTAS_TOKEN}`, 'anthropic-version': '2026-10-21', 'content-type': 'application/json' },
+          body: JSON.stringify({ text: 'Matías escribió desde la oficina. Respondé las consultas pendientes.' }),
         }).catch(() => null);
-        if (r && r.ok) { lanzado = true; sesion = (await r.json().catch(() => ({}))).claude_code_session_url ?? null; }
+        lanzado = !!(r && r.ok);
       }
-      return Response.json({ ok: true, id, lanzado, sesion });
+      return Response.json({ ok: true, id, lanzado });
     }
     if (url.pathname.startsWith('/api/')) return sala.fetch(req);
     if (url.pathname === '/' || url.pathname === '/premium') return Response.redirect(`${url.origin}/premium/`, 302);

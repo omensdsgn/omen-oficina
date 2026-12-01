@@ -86,6 +86,9 @@ function dress(seat: AgentId, roleId: string, label?: string) {
   SEAT_MODEL[seat] = MODELS[g].find((m) => !used.has(m)) ?? MODELS[g][0];
 }
 
+/** rol del agente (como lo nombra el equipo) en un puesto; el manager es Dirección */
+export const roleOf = (seat: AgentId): string => (seat === 'manager' ? 'direccion' : seatRole.get(seat) ?? seat);
+
 export const isVacant = (seat: AgentId) => seat !== 'manager' && !seatRole.has(seat);
 
 /** Apply the team from the plugin server. Returns every seat (check isVacant). */

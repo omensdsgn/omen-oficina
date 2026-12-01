@@ -1,3 +1,6 @@
+import { EN_NUBE } from '../core/omen';
+import { EXPERTO } from './Charla';
+import { roleOf } from '../core/plugin/team';
 import { motion } from 'motion/react';
 import { useOffice, type PanelTab } from '../store/useOffice';
 import { PROFILES } from '../core/agents';
@@ -5,12 +8,12 @@ import type { AgentId } from '../core/types';
 import { AgentBadge, Btn, Progress, StatusPill, clock } from './common';
 import { CommsFeed } from './CommsPanel';
 
-const PLACE: Record<string, string> = { desk: 'At the desk', meeting: 'Meeting room', whiteboard: 'At the whiteboard', coffee: 'Coffee bar', visit: 'Visiting a teammate', security: 'Cyber Security' };
+const PLACE: Record<string, string> = { desk: 'En su escritorio', meeting: 'En la sala de reuniones', whiteboard: 'En la pizarra', coffee: '☕ En descanso', visit: 'Visitando a un compañero', security: 'En el estudio' };
 const TABS: { id: PanelTab; label: string }[] = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'tasks', label: 'Tasks' },
-  { id: 'activity', label: 'Activity' },
-  { id: 'comms', label: 'Comms' },
+  { id: 'overview', label: 'Resumen' },
+  { id: 'tasks', label: 'Tareas' },
+  { id: 'activity', label: 'Actividad' },
+  { id: 'comms', label: 'Mensajes' },
 ];
 
 export function AgentPanel({ id }: { id: AgentId }) {
@@ -38,13 +41,13 @@ export function AgentPanel({ id }: { id: AgentId }) {
       </div>
 
       <div className="flex flex-wrap gap-1.5 border-b border-line p-3">
-        <Btn variant="primary" onClick={() => s.openChat(id)} disabled={!can.chat}>💬 Talk</Btn>
-        <Btn onClick={() => s.setTab('tasks')}>View Tasks</Btn>
-        <Btn onClick={() => s.setTab('activity')}>View Activity</Btn>
-        <Btn onClick={() => s.openModal('assign', id)} disabled={!can.assign}>＋ Assign Task</Btn>
-        <Btn variant={a.status === 'paused' ? 'primary' : 'danger'} onClick={() => s.togglePause(id)} disabled={!can.pause}>
+        <Btn variant="primary" onClick={() => s.openChat(id)} disabled={!can.chat && !EN_NUBE}>💬 Hablar</Btn>
+        <Btn onClick={() => s.setTab('tasks')}>Tareas</Btn>
+        <Btn onClick={() => s.setTab('activity')}>Actividad</Btn>
+        {!EN_NUBE && <Btn onClick={() => s.openModal('assign', id)} disabled={!can.assign}>＋ Assign Task</Btn>}
+        {!EN_NUBE && <Btn variant={a.status === 'paused' ? 'primary' : 'danger'} onClick={() => s.togglePause(id)} disabled={!can.pause}>
           {a.status === 'paused' ? '▶ Resume' : '❚❚ Pause'}
-        </Btn>
+        </Btn>}
       </div>
 
       <div className="flex gap-1 px-3 pt-2">
@@ -57,10 +60,10 @@ export function AgentPanel({ id }: { id: AgentId }) {
       <div className="scroll-thin min-h-0 flex-1 overflow-y-auto p-3">
         {s.tab === 'overview' && (
           <div className="flex flex-col gap-3">
-            <p className="text-[12.5px] text-ink/80">{PROFILES[id].bio}</p>
+            <p className="text-[12.5px] text-ink/80">{EN_NUBE ? (EXPERTO[roleOf(id)] ?? PROFILES[id].bio) : PROFILES[id].bio}</p>
             <div className="rounded-lg border border-line bg-black/20 p-3">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">Current task</div>
-              <div className="mt-1 text-[13.5px] font-semibold">{current ? current.title : 'No active task'}</div>
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">Tarea actual</div>
+              <div className="mt-1 text-[13.5px] font-semibold">{current ? current.title : 'Sin tarea ahora'}</div>
               {current && (
                 <>
                   <div className="mt-2 flex items-center justify-between text-[11px] text-muted"><span>Progress</span><span className="font-mono">{Math.round(current.progress)}%</span></div>
@@ -69,13 +72,13 @@ export function AgentPanel({ id }: { id: AgentId }) {
               )}
             </div>
             <div className="grid grid-cols-3 gap-2 text-center">
-              {[['Assigned', tasks.length], ['Done', done.length], ['Queued', tasks.filter((t) => t.status === 'queued').length]].map(([l, v]) => (
+              {[['Asignadas', tasks.length], ['Hechas', done.length], ['En cola', tasks.filter((t) => t.status === 'queued').length]].map(([l, v]) => (
                 <div key={l} className="rounded-lg bg-white/5 py-2"><div className="text-[18px] font-bold">{v}</div><div className="text-[10.5px] uppercase tracking-wider text-muted">{l}</div></div>
               ))}
             </div>
             <div>
-              <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-muted">Results</div>
-              {done.length === 0 && <p className="text-[12px] text-muted">No finished work yet.</p>}
+              <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-muted">Resultados</div>
+              {done.length === 0 && <p className="text-[12px] text-muted">Todavía no terminó nada.</p>}
               {done.slice(-6).reverse().map((t) => (
                 <div key={t.id} className="mb-1.5 rounded-lg bg-emerald-400/[0.06] px-2.5 py-1.5">
                   <div className="text-[12.5px] font-semibold text-emerald-200">✓ {t.title}</div>

@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react';
 import type { AgentId, AgentStatus, Speaker } from '../core/types';
+import { useState } from 'react';
 import { PROFILES, STATUS_COLOR, STATUS_LABEL } from '../core/agents';
+import { SEAT_MODEL, roleOf } from '../core/plugin/team';
+import { useOmen } from '../core/omen';
 
 export function StatusPill({ status }: { status: AgentStatus }) {
   const c = STATUS_COLOR[status];
@@ -14,9 +17,19 @@ export function StatusPill({ status }: { status: AgentStatus }) {
 
 export function AgentBadge({ id, size = 28 }: { id: AgentId; size?: number }) {
   const p = PROFILES[id];
+  const [sinFoto, setSinFoto] = useState(false);
+  const pendientes = useOmen((s) => s.revision[roleOf(id)] ?? 0);
   return (
-    <span className="inline-flex shrink-0 items-center justify-center rounded-full font-bold text-white" style={{ width: size, height: size, background: p.color, fontSize: size * 0.42 }}>
-      {p.name[0]}
+    <span className="relative inline-flex shrink-0" style={{ width: size, height: size }}>
+      {sinFoto ? (
+        <span className="inline-flex h-full w-full items-center justify-center rounded-full font-bold text-white" style={{ background: p.color, fontSize: size * 0.42 }}>{p.name[0]}</span>
+      ) : (
+        <img src={`/retratos/${SEAT_MODEL[id]}.png`} alt={p.name} onError={() => setSinFoto(true)}
+          className="h-full w-full rounded-full object-cover" style={{ boxShadow: `0 0 0 2px ${p.color}` }} />
+      )}
+      {pendientes > 0 && (
+        <span title={`${pendientes} para revisar`} className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9.5px] font-black text-[#171715]" style={{ background: '#A3D801' }}>{pendientes}</span>
+      )}
     </span>
   );
 }

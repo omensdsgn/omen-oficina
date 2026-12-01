@@ -7,3 +7,7 @@ app/node_modules
 premium-app/public/
 *.fbx
 assets-src/
+
+# retratos de los personajes Synty (licencia): no van al repo
+premium-app/public/retratos/
+omen-nube/public/retratos/

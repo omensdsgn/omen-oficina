@@ -13,7 +13,7 @@ export function CommsFeed({ filter, max = 60, height = 'max-h-72' }: { filter?: 
   useEffect(() => { box.current?.scrollTo({ top: box.current.scrollHeight, behavior: 'smooth' }); }, [list.length]);
   return (
     <div ref={box} className={`scroll-thin flex ${height} flex-col gap-1.5 overflow-y-auto pr-1`}>
-      {list.length === 0 && <p className="text-[12px] text-muted">No messages yet. Start a project to see the team talk.</p>}
+      {list.length === 0 && <p className="text-[12px] text-muted">Todavía no hay mensajes. Cuando el equipo trabaje, la charla aparece acá.</p>}
       <AnimatePresence initial={false}>
         {list.map((m) => (
           <motion.div key={m.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}
@@ -34,7 +34,7 @@ export function CommsFeed({ filter, max = 60, height = 'max-h-72' }: { filter?: 
 
 export function CommsPanel() {
   return (
-    <Section title="Agent Communication" right={<span className="flex items-center gap-1 text-[11px] text-emerald-300"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />team channel</span>}>
+    <Section title="Canal del equipo" right={<span className="flex items-center gap-1 text-[11px] text-emerald-300"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />en vivo</span>}>
       <CommsFeed />
     </Section>
   );

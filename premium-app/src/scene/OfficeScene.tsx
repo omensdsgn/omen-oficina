@@ -1,3 +1,4 @@
+import { useOmen } from '../core/omen';
 import { LITE } from '../core/lite';
 import { Suspense, useEffect, useMemo } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
@@ -55,6 +56,8 @@ export function OfficeScene() {
   const select = useOffice((s) => s.select);
   const mode = useOffice((s) => s.mode);
   const inside = useOffice((s) => insideLight(s.mode, s.shot));
+  const dia = useOmen((o) => o.dia); // OMEN: de día / de noche
+  const cielo = dia ? '#cdd9e5' : '#0b1222';
   return (
     <Canvas
       shadows={LITE ? false : { type: THREE.PCFSoftShadowMap }}
@@ -68,16 +71,16 @@ export function OfficeScene() {
       onContextMenu={(e) => e.preventDefault()}
     >
       {/* evening: dark outside, the office lit warm from inside */}
-      <color attach="background" args={['#0b1222']} />
-      <fog attach="fog" args={['#0b1222', 70, 165]} />
+      <color attach="background" args={[cielo]} />
+      <fog key={cielo} attach="fog" args={[cielo, 70, 165]} />
 
-      <hemisphereLight args={['#4a5f8f', '#2a1d14']} intensity={inside ? INSIDE.hemisphere : 0.6} />
-      <ambientLight intensity={inside ? INSIDE.ambient : 0.1} color="#ffe2c2" />
+      <hemisphereLight args={dia ? ['#e4eef8', '#8d8273'] : ['#4a5f8f', '#2a1d14']} intensity={inside ? INSIDE.hemisphere : dia ? 1.15 : 0.6} />
+      <ambientLight intensity={inside ? INSIDE.ambient : dia ? 0.35 : 0.1} color={dia ? '#ffffff' : '#ffe2c2'} />
       {/* moonlight */}
       <directionalLight
         position={[22, 30, 18]}
-        intensity={0.75}
-        color="#a9bcff"
+        intensity={dia ? 2.4 : 0.75}
+        color={dia ? '#fff1d9' : '#a9bcff'}
         castShadow={!LITE}
         shadow-mapSize={LITE ? [512, 512] : [4096, 4096]}
         shadow-camera-left={-34}

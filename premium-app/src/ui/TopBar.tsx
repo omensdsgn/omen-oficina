@@ -1,9 +1,10 @@
+import { useOmen } from '../core/omen';
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useOffice, type CameraPreset } from '../store/useOffice';
 import { SHOTS } from '../scene/shots';
 
-const PRESET_LABEL: Record<CameraPreset, string> = { overview: 'Overview', workspace: 'Workspace', meeting: 'Meeting room', manager: 'Manager office', lounge: 'Lounge', kitchen: 'Kitchen', security: 'Cyber Security' };
+const PRESET_LABEL: Record<CameraPreset, string> = { overview: 'Todo', workspace: 'Escritorios', meeting: 'Reuniones', manager: 'Dirección', lounge: 'Descanso', kitchen: 'Cocina', security: 'Estudio' };
 
 /** Data source and simulation speed live in a small settings menu, out of the way. */
 function Settings() {
@@ -47,6 +48,17 @@ function Settings() {
 }
 
 /** Camera shots for recording: the UI hides while one plays, Esc stops it. */
+/** OMEN: alternar oficina de día / de noche */
+function ModoBoton() {
+  const dia = useOmen((o) => o.dia);
+  const alternar = useOmen((o) => o.alternarModo);
+  return (
+    <button onClick={alternar} className="panel flex h-[38px] items-center gap-1.5 px-3 text-[13px] font-semibold hover:bg-white/8" title={dia ? 'Pasar a la noche' : 'Pasar al día'}>
+      {dia ? '☀️ Día' : '🌙 Noche'}
+    </button>
+  );
+}
+
 function Shots() {
   const playShot = useOffice((s) => s.playShot);
   const [open, setOpen] = useState(false);
@@ -83,7 +95,7 @@ export function TopBar() {
         </div>
         {!s.adapter.isSimulated && (
           <span className="ml-1 rounded-md border border-emerald-400/40 bg-emerald-400/15 px-2 py-1 text-[11px] font-bold tracking-wide text-emerald-300">
-            LIVE · CLAUDE CODE {s.liveStatus === 'open' ? '● connected' : s.liveStatus === 'error' ? '○ not reachable' : '…'}
+            EN VIVO {s.liveStatus === 'open' ? '● conectada' : s.liveStatus === 'error' ? '○ sin conexión' : '…'}
           </span>
         )}
       </div>
@@ -92,7 +104,7 @@ export function TopBar() {
         {(['overview', 'life'] as const).map((m) => (
           <button key={m} onClick={() => s.setMode(m)}
             className={`rounded-lg px-3 py-1.5 text-[13px] font-semibold transition ${s.mode === m ? 'bg-accent text-slate-950' : 'text-ink hover:bg-white/8'}`}>
-            {m === 'overview' ? 'Overview' : 'Walk in'}
+            {m === 'overview' ? 'Vista general' : 'Recorrer'}
           </button>
         ))}
       </div>
@@ -119,6 +131,7 @@ export function TopBar() {
       )}
 
       <div className="ml-auto flex items-center gap-2">
+        <ModoBoton />
         {s.mode === 'overview' && <Shots />}
         <Settings />
       </div>

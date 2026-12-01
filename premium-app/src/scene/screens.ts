@@ -278,7 +278,7 @@ function locked(ctx: CanvasRenderingContext2D, w: number, h: number, s: ScreenSt
   ctx.fillText(d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), w / 2, h / 2 - 6);
   ctx.font = `500 16px ${FONT}`;
   ctx.fillStyle = '#a5b4fc';
-  ctx.fillText(`${s.agent.name} · ${s.agent.place === 'meeting' ? 'in a meeting' : s.agent.place === 'coffee' ? 'on a break' : s.agent.place === 'security' ? 'in Cyber Security' : 'away'}`, w / 2, h / 2 + 28);
+  ctx.fillText(`${s.agent.name} · ${s.agent.place === 'meeting' ? 'en reunión' : s.agent.place === 'coffee' ? 'en descanso' : s.agent.place === 'security' ? 'en el estudio' : 'fuera'}`, w / 2, h / 2 + 28);
   ctx.textAlign = 'left';
 }
 
