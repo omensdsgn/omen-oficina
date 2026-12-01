@@ -8,6 +8,7 @@ import { TopBar } from './ui/TopBar';
 import { Dashboard } from './ui/Dashboard';
 import { CommsPanel } from './ui/CommsPanel';
 import { AgentPanel } from './ui/AgentPanel';
+import { Bandeja } from './ui/Bandeja';
 import { ChatWindow } from './ui/ChatWindow';
 import { AssignModal, ManagerModal, MeetingModal, WhiteboardModal } from './ui/Modals';
 import { LifeHud, PauseMenu } from './ui/LifeHud';
@@ -79,6 +80,7 @@ export default function App() {
         <div className="fixed inset-0 z-40 overflow-y-auto bg-[#0b1222]/95 pb-28 backdrop-blur-sm">
           <TopBar />
           <div className="flex flex-col gap-3 px-4 pt-3 [&>*]:!w-full [&>*]:!max-w-none">
+            {!selectedId && <Bandeja fill />}
             <Dashboard />
             {selectedId ? <AgentPanel key={selectedId} id={selectedId} /> : <CommsPanel />}
           </div>
@@ -98,6 +100,7 @@ export default function App() {
             <AnimatePresence mode="wait">
               {selectedId ? <AgentPanel key={selectedId} id={selectedId} /> : null}
             </AnimatePresence>
+            {!selectedId && mode === 'overview' && <Bandeja />}
             {!selectedId && mode === 'overview' && <CommsPanel />}
           </div>
         </div>

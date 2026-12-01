@@ -15,6 +15,7 @@ export class Sala extends DurableObject {
     ctx.storage.sql.exec(`
       CREATE TABLE IF NOT EXISTS eventos (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, hook TEXT NOT NULL, data TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS estado (k TEXT PRIMARY KEY, v TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS decisiones (id TEXT PRIMARY KEY, decision TEXT NOT NULL, nota TEXT, ts INTEGER NOT NULL, aplicada INTEGER NOT NULL DEFAULT 0);
     `);
     // los "ping" del navegador se contestan sin despertar al objeto
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
@@ -25,8 +26,50 @@ export class Sala extends DurableObject {
     return row ? JSON.parse(row.v) : null;
   }
 
+  leer(k, def) {
+    const row = this.ctx.storage.sql.exec(`SELECT v FROM estado WHERE k = ?`, k).toArray()[0];
+    return row ? JSON.parse(row.v) : def;
+  }
+  guardar(k, v) { this.ctx.storage.sql.exec(`INSERT OR REPLACE INTO estado (k, v) VALUES (?, ?)`, k, JSON.stringify(v)); }
+  avisar(ev) {
+    const msg = JSON.stringify([ev]);
+    for (const ws of this.ctx.getWebSockets()) { try { ws.send(msg); } catch { /* cerrada */ } }
+  }
+  decisiones(soloPendientes) {
+    return this.ctx.storage.sql.exec(`SELECT id, decision, nota, ts, aplicada FROM decisiones ${soloPendientes ? 'WHERE aplicada = 0' : ''} ORDER BY ts`).toArray();
+  }
+
   async fetch(req) {
     const url = new URL(req.url);
+
+    // ---- Bandeja: lo que espera la decisión de Matías (lo publica el equipo; persiste hasta que decide) ----
+    if (url.pathname === '/api/bandeja' && req.method === 'GET') {
+      return Response.json({ bandeja: this.leer('bandeja', { items: [], ts: null }), resumenes: this.leer('resumenes', []), decisiones: this.decisiones(false) });
+    }
+    if (url.pathname === '/api/bandeja/decision' && req.method === 'POST') {
+      const { id, decision, nota } = await req.json();
+      if (!id || !['aprobar', 'cambios', 'descartar'].includes(decision)) return new Response('Decisión inválida', { status: 400 });
+      this.ctx.storage.sql.exec(`INSERT OR REPLACE INTO decisiones (id, decision, nota, ts, aplicada) VALUES (?, ?, ?, ?, 0)`, String(id).slice(0, 200), decision, nota ? String(nota).slice(0, 1000) : null, Date.now());
+      this.avisar({ hook: 'Decision', id, decision, ts: Date.now() });
+      return Response.json({ ok: true });
+    }
+    // ---- Lado del equipo (con la clave, por /api/ingest/...) ----
+    if (url.pathname === '/api/ingest/decisiones' && req.method === 'GET') {
+      return Response.json({ decisiones: this.decisiones(true) });
+    }
+    if (url.pathname === '/api/ingest/decisiones/aplicadas' && req.method === 'POST') {
+      const { ids } = await req.json();
+      for (const id of Array.isArray(ids) ? ids : []) this.ctx.storage.sql.exec(`UPDATE decisiones SET aplicada = 1 WHERE id = ?`, String(id));
+      return Response.json({ ok: true });
+    }
+    if (url.pathname === '/api/ingest/bandeja' && req.method === 'POST') {
+      const { items, resumen } = await req.json();
+      const ts = Date.now();
+      if (Array.isArray(items)) this.guardar('bandeja', { items: items.slice(0, 50), ts });
+      if (resumen) this.guardar('resumenes', [{ texto: String(resumen).slice(0, 2000), ts }, ...this.leer('resumenes', [])].slice(0, 30));
+      this.avisar({ hook: 'Bandeja', ts });
+      return Response.json({ ok: true });
+    }
 
     if (url.pathname === '/api/ws') {
       if (req.headers.get('upgrade') !== 'websocket') return new Response('Se esperaba un WebSocket', { status: 426 });
@@ -133,8 +176,8 @@ export default {
     const sala = env.SALA.get(env.SALA.idFromName('oficina'));
 
     // el puente de la PC: no pasa por Access (bypass solo para esta ruta), entra con la clave
-    if (url.pathname === '/api/ingest') {
-      if (req.method !== 'POST') return new Response('Solo POST', { status: 405 });
+    if (url.pathname === '/api/ingest' || url.pathname.startsWith('/api/ingest/')) {
+      if (url.pathname === '/api/ingest' && req.method !== 'POST') return new Response('Solo POST', { status: 405 });
       // dos claves: la del puente de la PC (INGEST_KEY) y la de los agentes en la nube (INGEST_KEY_NUBE)
       const clave = req.headers.get('x-omen-clave') || '';
       const valida = [env.INGEST_KEY, env.INGEST_KEY_NUBE].some((k) => k && igualSeguro(clave, k));
