@@ -69,7 +69,7 @@ export function OfficeScene() {
     >
       {/* evening: dark outside, the office lit warm from inside */}
       <color attach="background" args={['#0b1222']} />
-      <fog attach="fog" args={['#0b1222', 75, 210]} />
+      <fog attach="fog" args={['#0b1222', 70, 165]} />
 
       <hemisphereLight args={['#4a5f8f', '#2a1d14']} intensity={inside ? INSIDE.hemisphere : 0.6} />
       <ambientLight intensity={inside ? INSIDE.ambient : 0.1} color="#ffe2c2" />

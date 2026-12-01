@@ -24,7 +24,7 @@ function windowTexture(seed: number) {
   const cw = W / cols, ch = W / rows;
   for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
     const r = rnd(seed + x * 31 + y * 977);
-    g.fillStyle = r > 0.78 ? (r > 0.93 ? '#a9c4ff' : '#ffd49a') : r > 0.5 ? '#1b2333' : '#141a26';
+    g.fillStyle = r > 0.86 ? (r > 0.96 ? '#a9c4ff' : '#ffd49a') : r > 0.5 ? '#1b2333' : '#141a26';
     g.fillRect(x * cw + cw * 0.18, y * ch + ch * 0.2, cw * 0.64, ch * 0.62);
   }
   const t = new THREE.CanvasTexture(c);
@@ -35,8 +35,10 @@ function windowTexture(seed: number) {
 }
 
 /** Caja con las ventanas a escala real (una ventana cada 1,5 m de ancho y 1,75 m de alto: se lee mejor de lejos). */
-function towerBox(w: number, h: number, d: number, x: number, y0: number, z: number) {
+function towerBox(w: number, h: number, d: number, x: number, y0: number, z: number, luz = 1) {
   const g = new THREE.BoxGeometry(w, h, d);
+  const n = g.attributes.position.count;
+  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(luz), 3));
   const uv = g.attributes.uv as THREE.BufferAttribute;
   // caras: +x, -x, +y, -y, +z, -z (4 vértices cada una)
   const size: [number, number][] = [[d, h], [d, h], [0, 0], [0, 0], [w, h], [w, h]];
@@ -64,7 +66,9 @@ function cityGeometry() {
       const w = 8 + rnd(i + 5) * 8, d = 8 + rnd(i + 9) * 8;
       const near = dist < 85;
       const h = near ? 45 + rnd(i + 11) * 40 : 55 + rnd(i + 11) * 95; // de -90 a entre -45 y +60
-      boxes.push(towerBox(w, h, d, jx, BASE_Y, jz));
+      // cuanto más lejos, más se funde con la noche: solo la torre de la oficina queda nítida
+      const luz = Math.max(0.04, Math.min(0.62, 1.0 - (dist - 50) / 60));
+      boxes.push(towerBox(w, h, d, jx, BASE_Y, jz, luz * luz));
     }
   }
   return mergeGeometries(boxes)!;
@@ -73,9 +77,10 @@ function cityGeometry() {
 export function City() {
   const { geo, mat, tower } = useMemo(() => {
     const tex = windowTexture(1);
-    const mat = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 1.1, roughness: 0.6, metalness: 0.2 });
+    // sin luces: la textura ya trae las ventanas encendidas; el color por vértice apaga las torres lejanas
+    const mat = new THREE.MeshBasicMaterial({ map: tex, vertexColors: true });
     // los pisos de abajo de nuestra propia torre
-    const tower = towerBox(SLAB.maxX - SLAB.minX - 2, -BASE_Y - 0.6, SLAB.maxZ - SLAB.minZ - 2, (SLAB.minX + SLAB.maxX) / 2, BASE_Y, (SLAB.minZ + SLAB.maxZ) / 2);
+    const tower = towerBox(SLAB.maxX - SLAB.minX - 2, -BASE_Y - 0.6, SLAB.maxZ - SLAB.minZ - 2, (SLAB.minX + SLAB.maxX) / 2, BASE_Y, (SLAB.minZ + SLAB.maxZ) / 2, 0.55);
     return { geo: cityGeometry(), mat, tower };
   }, []);
   return (

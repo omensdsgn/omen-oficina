@@ -269,17 +269,34 @@ export const YARD: Item[] = [
 const DROP = /^(Spouting|BikeStand|Benchseat|Trashbin|Rubbish|Concrete_Cube|Pole_01|Sculpture|Aircon|B:WeatherCover|B:Pillar_Metal|B:Floor_Concrete|B:Window_Net)/;
 const OUTSIDE_OMEN = OUTSIDE.filter((it) => !DROP.test(it[0]));
 
-/** Terraza este (donde estaba el patio de servicio): deck de madera, plantas grandes, sillones y puffs. */
+/** Balcón y terrazas: el mismo deck de madera en todo el perímetro de la losa, plantas a lo largo de la baranda,
+ *  rincones para sentarse. (La losa y la baranda están en City.tsx.) */
+const FUERA = (x: number, z: number) => !(x >= -20 && x < 20 && z >= -15 && z < 15) && !(x >= 20 && x < 30 && z >= -15 && z < -2.5);
+const DECK: Item[] = [];
+for (let x = -27.5; x < 32.5; x += 2.5) for (let z = -17.5; z < 20; z += 2.5) if (FUERA(x + 1.25, z + 1.25)) DECK.push(['B:Floor_Wood_01', x, 0.012, z]);
+const MACETAS = ['Plant_09', 'Plant_13', 'Plant_10', 'Plant_Flowers_01', 'Plant_11', 'Plant_14', 'Plant_12', 'Plant_Flowers_02', 'Plant_06'];
+const BORDE: Item[] = [];
+let iMaceta = 0;
+for (let x = -26.5; x <= 32; x += 3.2) { BORDE.push([MACETAS[iMaceta++ % MACETAS.length], x, 0, -18.25]); BORDE.push([MACETAS[iMaceta++ % MACETAS.length], x + 1.6, 0, 19.75]); }
+for (let z = -15.5; z <= 18; z += 3.2) { BORDE.push([MACETAS[iMaceta++ % MACETAS.length], -27.3, 0, z]); BORDE.push([MACETAS[iMaceta++ % MACETAS.length], 32.3, 0, z + 1.6]); }
 const TERRACE: Item[] = [
-  ...[20, 22.5, 25, 27.5, 30].flatMap((x) => [-2.5, 0, 2.5, 5, 7.5, 10, 12.5, 15].map((z): Item => ['B:Floor_Wood_01', x, 0.01, z])),
+  ...DECK,
+  ...BORDE.filter(([, x, , z]) => !(x > -25.8 && x < -20 && z > 4 && z < 12.5)), // no tapar la pérgola oeste
+  // terraza este: living, puffs y mesa con sillas
   ['Couch_02', 25.2, 0, 3.4, P], ['Couch_02', 25.2, 0, 7.6], ['Table_Round_01', 25.2, 0, 5.5],
   ['Chair_BeanBag_01', 22.4, 0, 11.5], ['Chair_BeanBag_03', 24.2, 0, 12.6], ['Chair_BeanBag_02', 28.6, 0, 12.0],
   ['Table_Round_01', 29.0, 0, 1.0], ['Chair_04', 29.0, 0, 0.1], ['Chair_04', 29.0, 0, 1.9, P],
-  ['Plant_09', 21.0, 0, -1.6], ['Plant_10', 31.8, 0, -1.6], ['Plant_13', 31.8, 0, 6.0], ['Plant_09', 31.8, 0, 14.5],
-  ['Plant_10', 21.0, 0, 16.2], ['Plant_13', 26.5, 0, 16.2], ['Plant_11', 21.0, 0, 5.5], ['Small_Hedge_01', 31.6, 0, 9.5, H],
-  // la terraza oeste se alarga: más deck y plantas
-  ...[-27.5].flatMap((x) => [5, 7.5, 10].map((z): Item => ['B:Floor_Wood_01', x, 0.01, z])),
-  ['Plant_09', -26.8, 0, 4.4], ['Plant_13', -26.8, 0, 12.0],
+  ['Plant_09', 21.0, 0, -1.6], ['Plant_11', 21.0, 0, 5.5], ['Small_Hedge_01', 30.5, 0, 9.5, H],
+  // balcón norte: dos rincones para sentarse mirando la ciudad
+  ['Couch_03', -8.0, 0, -17.0], ['Table_Round_01', -8.0, 0, -15.9], ['Plant_13', -10.2, 0, -16.6],
+  ['Couch_03', 8.0, 0, -17.0], ['Table_Round_01', 8.0, 0, -15.9], ['Plant_09', 10.2, 0, -16.6],
+  ['Outdoor_Seat_01', 24.5, 0, -17.2], ['Outdoor_Seat_01', 0, 0, -17.2],
+  // balcón sur (frente): mesas altas y asientos
+  ['Table_Round_01', 9.0, 0, 17.6], ['Chair_04', 9.0, 0, 16.8], ['Chair_04', 9.0, 0, 18.4, P],
+  ['Table_Round_01', 16.0, 0, 17.6], ['Chair_04', 16.0, 0, 16.8], ['Chair_04', 16.0, 0, 18.4, P],
+  ['Chair_BeanBag_04', -8.5, 0, 18.0], ['Chair_BeanBag_02', -7.0, 0, 18.6],
+  // terraza oeste: más verde alrededor de la pérgola
+  ['Plant_13', -26.8, 0, 12.6], ['Plant_09', -26.8, 0, 4.2], ['Couch_01', -24.5, 0, -6.0, H], ['Table_Round_01', -23.2, 0, -6.0],
 ];
 
 export function Fitout() {

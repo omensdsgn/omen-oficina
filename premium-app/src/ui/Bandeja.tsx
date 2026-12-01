@@ -4,13 +4,13 @@
 import { useCallback, useEffect, useState } from 'react';
 
 type Item = { id: string; titulo: string; tipo?: string; red?: string; resumen?: string; necesita?: string; archivo?: string };
-type Decision = { id: string; decision: 'aprobar' | 'cambios' | 'descartar'; nota?: string | null; ts: number; aplicada: number };
+type Decision = { id: string; decision: 'aprobar' | 'cambios' | 'descartar' | 'pedido'; nota?: string | null; ts: number; aplicada: number };
 type Datos = { bandeja: { items: Item[]; ts: number | null }; resumenes: { texto: string; ts: number }[]; decisiones: Decision[] };
 
 const EN_NUBE = (() => { try { return !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || new URLSearchParams(location.search).has('cloud'); } catch { return false; } })();
 const LIMA = '#A3D801';
 const hora = (ts: number) => new Date(ts).toLocaleString('es-AR', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
-const ETIQUETA: Record<Decision['decision'], string> = { aprobar: 'Aprobada', cambios: 'Cambios pedidos', descartar: 'Descartada' };
+const ETIQUETA: Record<Decision['decision'], string> = { aprobar: 'Aprobada', cambios: 'Cambios pedidos', descartar: 'Descartada', pedido: 'Pedido' };
 
 export function Bandeja({ fill = false }: { fill?: boolean }) {
   const [datos, setDatos] = useState<Datos | null>(null);
@@ -18,6 +18,37 @@ export function Bandeja({ fill = false }: { fill?: boolean }) {
   const [nota, setNota] = useState<Record<string, string>>({});
   const [editando, setEditando] = useState<string | null>(null);
   const [enviando, setEnviando] = useState<string | null>(null);
+  const [pedido, setPedido] = useState('');
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [escuchando, setEscuchando] = useState(false);
+
+  const pedir = async (texto: string) => {
+    const t = texto.trim();
+    if (!t) return;
+    setEnviando('pedido');
+    try {
+      const r = await fetch('/api/bandeja/pedido', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ texto: t }) });
+      const j = r.ok ? await r.json() : null;
+      setAviso(!j ? 'No se pudo enviar. Probá de nuevo.' : j.lanzado ? 'Listo: el equipo ya arrancó con tu pedido. Lo ves trabajar en la oficina.' : 'Anotado: el equipo lo hace en su próxima corrida.');
+      if (j) setPedido('');
+      cargar();
+    } finally { setEnviando(null); }
+  };
+
+  // dictado con el reconocimiento de voz del navegador (Chrome, Safari en iPhone): gratis, sin servicios externos
+  const dictar = () => {
+    const W = window as unknown as { SpeechRecognition?: new () => any; webkitSpeechRecognition?: new () => any };
+    const SR = W.SpeechRecognition || W.webkitSpeechRecognition;
+    if (!SR) { setAviso('Este navegador no permite dictar. Probá con Chrome o Safari.'); return; }
+    const rec = new SR();
+    rec.lang = 'es-AR';
+    rec.interimResults = false;
+    rec.onresult = (e: any) => setPedido((p) => `${p ? p + ' ' : ''}${e.results[0][0].transcript}`);
+    rec.onend = () => setEscuchando(false);
+    rec.onerror = () => setEscuchando(false);
+    setEscuchando(true);
+    rec.start();
+  };
 
   const cargar = useCallback(() => {
     fetch('/api/bandeja', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => d && setDatos(d)).catch(() => {});
@@ -43,7 +74,8 @@ export function Bandeja({ fill = false }: { fill?: boolean }) {
   };
 
   const items = datos?.bandeja.items ?? [];
-  const dec = new Map((datos?.decisiones ?? []).map((d) => [d.id, d]));
+  const dec = new Map((datos?.decisiones ?? []).filter((d) => d.decision !== 'pedido').map((d) => [d.id, d]));
+  const pedidos = (datos?.decisiones ?? []).filter((d) => d.decision === 'pedido' && !d.aplicada);
   const pendientes = items.filter((i) => !dec.has(i.id)).length;
   const resumen = datos?.resumenes?.[0];
 
@@ -55,6 +87,20 @@ export function Bandeja({ fill = false }: { fill?: boolean }) {
       </button>
       {abierta && (
         <div className="mt-2 flex flex-col gap-2">
+          <div className="rounded-xl border border-white/10 bg-black/20 p-2.5">
+            <div className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-white/50">Pedile algo al equipo</div>
+            <div className="flex gap-2">
+              <textarea value={pedido} onChange={(e) => setPedido(e.target.value)} rows={2} placeholder="Ej.: armá 3 ideas para LinkedIn sobre el caso Liderarte"
+                className="min-w-0 flex-1 resize-none rounded-lg border border-white/15 bg-black/30 px-2.5 py-1.5 text-[13px] text-[#fafaf8] outline-none focus:border-[#A3D801]" />
+              <button type="button" onClick={dictar} title="Dictar" className={`shrink-0 rounded-lg border px-2.5 text-[16px] ${escuchando ? 'animate-pulse border-[#A3D801] text-[#A3D801]' : 'border-white/20'}`}>🎤</button>
+            </div>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button type="button" disabled={!pedido.trim() || enviando === 'pedido'} onClick={() => pedir(pedido)} className="rounded-full px-3.5 py-1 text-[12.5px] font-bold text-[#171715] disabled:opacity-40 active:scale-95" style={{ background: LIMA }}>Enviar pedido</button>
+              <button type="button" disabled={enviando === 'pedido'} onClick={() => pedir('Sumá 3 ideas nuevas a la cola, variando red y pilar.')} className="rounded-full border border-white/25 px-3.5 py-1 text-[12.5px] active:scale-95">＋ 3 ideas más</button>
+            </div>
+            {aviso && <p className="mt-1.5 text-[12px] text-white/70">{aviso}</p>}
+            {pedidos.length > 0 && <p className="mt-1 text-[11.5px] text-white/45">En espera: {pedidos.map((p) => `“${(p.nota || '').slice(0, 40)}”`).join(', ')}</p>}
+          </div>
           {resumen && (
             <div className="rounded-xl bg-white/[0.04] px-3 py-2 text-[12.5px] leading-snug">
               <div className="mb-1 text-[11px] text-white/50">Resumen del equipo · {hora(resumen.ts)}</div>

@@ -53,6 +53,16 @@ export class Sala extends DurableObject {
       this.avisar({ hook: 'Decision', id, decision, ts: Date.now() });
       return Response.json({ ok: true });
     }
+    if (url.pathname === '/api/bandeja/pedido' && req.method === 'POST') {
+      const { texto } = await req.json();
+      const t = String(texto || '').trim().slice(0, 2000);
+      if (!t) return new Response('Pedido vacío', { status: 400 });
+      const id = `pedido:${Date.now()}`;
+      this.ctx.storage.sql.exec(`INSERT INTO decisiones (id, decision, nota, ts, aplicada) VALUES (?, 'pedido', ?, ?, 0)`, id, t, Date.now());
+      this.avisar({ hook: 'Pedido', id, ts: Date.now() });
+      return Response.json({ ok: true, id });
+    }
+
     // ---- Lado del equipo (con la clave, por /api/ingest/...) ----
     if (url.pathname === '/api/ingest/decisiones' && req.method === 'GET') {
       return Response.json({ decisiones: this.decisiones(true) });
@@ -186,9 +196,28 @@ export default {
       return sala.fetch(req);
     }
 
+    // el ícono y el manifiesto, sin login: el iPhone los pide sin la sesión de Access (no exponen datos)
+    if (url.pathname.startsWith('/premium/icons/') || url.pathname === '/premium/manifest.webmanifest') return env.ASSETS.fetch(req);
+
     // todo lo demás solo con sesión de Access
     if (!(await accesoValido(req, env))) return new Response('Acceso restringido', { status: 403 });
 
+    if (url.pathname === '/api/bandeja/pedido' && req.method === 'POST') {
+      const res = await sala.fetch(req);
+      if (!res.ok) return res;
+      const { id } = await res.json();
+      // si Matías configuró el disparador de la tarea (RUTINA_URL + RUTINA_TOKEN), el equipo arranca ya
+      let lanzado = false, sesion = null;
+      if (env.RUTINA_URL && env.RUTINA_TOKEN) {
+        const r = await fetch(env.RUTINA_URL, {
+          method: 'POST',
+          headers: { authorization: `Bearer ${env.RUTINA_TOKEN}`, 'anthropic-version': '2026-10-21', 'content-type': 'application/json' },
+          body: JSON.stringify({ text: 'Matías hizo un pedido desde la oficina. Cumplilo primero (lo trae `node herramientas/oficina.mjs decisiones`), después seguí la rutina.' }),
+        }).catch(() => null);
+        if (r && r.ok) { lanzado = true; sesion = (await r.json().catch(() => ({}))).claude_code_session_url ?? null; }
+      }
+      return Response.json({ ok: true, id, lanzado, sesion });
+    }
     if (url.pathname.startsWith('/api/')) return sala.fetch(req);
     if (url.pathname === '/' || url.pathname === '/premium') return Response.redirect(`${url.origin}/premium/`, 302);
 
