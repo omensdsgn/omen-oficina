@@ -2,8 +2,9 @@ import { useMemo, useState } from 'react';
 import { useOffice, selectProject } from '../store/useOffice';
 import { AGENT_IDS } from '../core/types';
 import { PROFILES } from '../core/agents';
-import { EN_NUBE } from '../core/omen';
-import { AgentBadge, Btn, Progress, Section, StatusPill, clock } from './common';
+import { EN_NUBE, useOmen } from '../core/omen';
+import { AgentBadge, Btn, Minimizar, Progress, Section, StatusPill, clock } from './common';
+import { MOBILE } from '../core/lite';
 
 const EXAMPLES = ['Create a modern e-commerce website.', 'Build an admin dashboard with charts', 'Landing page for a coffee brand'];
 
@@ -53,7 +54,8 @@ function Stats() {
     { label: 'Avance', value: `${pct}%`, color: '#fafaf8' },
   ];
   return (
-    <div className="grid grid-cols-2 gap-2">
+    <div className="group relative grid grid-cols-2 gap-2">
+      <div className="absolute right-1.5 top-1.5 z-10 opacity-0 transition group-hover:opacity-100"><Minimizar panel="resumen" /></div>
       {cards.map((c) => (
         <div key={c.label} className="panel px-3 py-2.5">
           <div className="text-[10.5px] font-semibold uppercase tracking-wider text-muted">{c.label}</div>
@@ -77,7 +79,7 @@ function AgentActivity() {
   const select = useOffice((s) => s.select);
   const selected = useOffice((s) => s.selectedId);
   return (
-    <Section title="Equipo">
+    <Section title="Equipo" panel="equipo">
       <div className="flex flex-col gap-1">
         {AGENT_IDS.filter((id) => !agents[id].vacant).map((id) => {
           const a = agents[id];
@@ -109,12 +111,12 @@ function Timeline() {
   const project = useOffice(selectProject);
   const select = useOffice((s) => s.select);
   const list = useMemo(() => (project ? project.taskIds.map((i) => tasks[i]).filter(Boolean) : Object.values(tasks)), [project, tasks]);
-  if (!list.length) return <Section title="Tareas"><p className="text-[12px] text-muted">Aparecen cuando Dirección reparte el trabajo.</p></Section>;
+  if (!list.length) return <Section title="Tareas" panel="tareas"><p className="text-[12px] text-muted">Aparecen cuando Dirección reparte el trabajo.</p></Section>;
   const start = Math.min(...list.map((t) => t.startedAt ?? t.createdAt));
   const end = Math.max(Date.now(), ...list.map((t) => t.completedAt ?? Date.now()));
   const span = Math.max(1, end - start);
   return (
-    <Section title="Tareas" right={<span className="text-[11px] text-muted">{list.filter((t) => t.status === 'completed').length}/{list.length} hechas</span>}>
+    <Section title="Tareas" panel="tareas" right={<span className="text-[11px] text-muted">{list.filter((t) => t.status === 'completed').length}/{list.length} hechas</span>}>
       <div className="scroll-thin flex max-h-56 flex-col gap-1 overflow-y-auto pr-1">
         {list.map((t) => {
           const s0 = t.startedAt ? ((t.startedAt - start) / span) * 100 : 0;
@@ -143,7 +145,7 @@ function RecentLog() {
   const logs = useOffice((s) => s.logs);
   const recent = logs.filter((l) => l.kind !== 'status').slice(-7).reverse();
   return (
-    <Section title="Actividad reciente">
+    <Section title="Actividad reciente" panel="actividad">
       <div className="flex flex-col gap-1">
         {recent.length === 0 && <p className="text-[12px] text-muted">Nada todavía.</p>}
         {recent.map((l) => (
@@ -159,13 +161,16 @@ function RecentLog() {
 }
 
 export function Dashboard() {
+  const ocultos = useOmen((o) => o.ocultos);
+  const ver = (id: string) => MOBILE || !ocultos.includes(id);
+  if (!MOBILE && ['resumen', 'equipo', 'tareas', 'actividad'].every((id) => ocultos.includes(id))) return null;
   return (
     <div className="scroll-thin pointer-events-auto flex h-full w-[340px] flex-col gap-2 overflow-y-auto pb-3 pr-1">
-      <Stats />
+      {ver('resumen') && <Stats />}
       <TaskInput />
-      <AgentActivity />
-      <Timeline />
-      <RecentLog />
+      {ver('equipo') && <AgentActivity />}
+      {ver('tareas') && <Timeline />}
+      {ver('actividad') && <RecentLog />}
     </div>
   );
 }

@@ -8,6 +8,7 @@ type Decision = { id: string; decision: 'aprobar' | 'cambios' | 'descartar' | 'p
 type Datos = { bandeja: { items: Item[]; ts: number | null }; resumenes: { texto: string; ts: number }[]; decisiones: Decision[] };
 
 import { EN_NUBE, useOmen } from '../core/omen';
+import { Minimizar } from './common';
 const LIMA = '#A3D801';
 const hora = (ts: number) => new Date(ts).toLocaleString('es-AR', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
 const ETIQUETA: Record<Decision['decision'], string> = { aprobar: 'Aprobada', cambios: 'Cambios pedidos', descartar: 'Descartada', pedido: 'Pedido' };
@@ -91,6 +92,7 @@ export function Bandeja({ fill = false }: { fill?: boolean }) {
     <div className={`pointer-events-auto rounded-2xl border border-white/10 bg-[#171715]/92 p-3 text-[#fafaf8] shadow-xl backdrop-blur ${fill ? '' : 'max-h-[46vh] overflow-y-auto scroll-thin'}`}>
       <button type="button" onClick={() => setAbierta((v) => !v)} className="flex w-full items-center justify-between text-left">
         <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-white/60">Espera tu decisión</span>
+        <span className="ml-auto mr-2">{!fill && <Minimizar panel="decisiones" />}</span>
         <span className="rounded-full px-2 py-0.5 text-[12px] font-bold" style={{ background: pendientes ? LIMA : 'rgba(255,255,255,.08)', color: pendientes ? '#171715' : '#fafaf8' }}>{pendientes}</span>
       </button>
       {abierta && (

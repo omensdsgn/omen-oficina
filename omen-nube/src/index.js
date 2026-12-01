@@ -66,8 +66,11 @@ export class Sala extends DurableObject {
 
     // ---- Charla con cada agente (historial guardado acá) ----
     if (url.pathname === '/api/charla' && req.method === 'GET') {
-      const agente = url.searchParams.get('agente') || '';
-      const mensajes = this.ctx.storage.sql.exec(`SELECT id, de, texto, ts, respondida FROM charla WHERE agente = ? ORDER BY ts DESC LIMIT 80`, agente).toArray().reverse();
+      const agente = url.searchParams.get('agente');
+      // sin agente: todas las charlas (para el historial)
+      const mensajes = agente
+        ? this.ctx.storage.sql.exec(`SELECT id, de, texto, ts, respondida FROM charla WHERE agente = ? ORDER BY ts DESC LIMIT 80`, agente).toArray().reverse()
+        : this.ctx.storage.sql.exec(`SELECT id, agente, de, texto, ts, respondida FROM charla ORDER BY ts DESC LIMIT 400`).toArray().reverse();
       return Response.json({ mensajes });
     }
     if (url.pathname === '/api/charla' && req.method === 'POST') {

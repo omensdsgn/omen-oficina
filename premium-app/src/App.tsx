@@ -11,7 +11,8 @@ import { AgentPanel } from './ui/AgentPanel';
 import { Bandeja } from './ui/Bandeja';
 import { ChatWindow } from './ui/ChatWindow';
 import { Charla } from './ui/Charla';
-import { EN_NUBE } from './core/omen';
+import { EN_NUBE, useOmen, useVisible } from './core/omen';
+import { Historial } from './ui/Historial';
 import { AssignModal, ManagerModal, MeetingModal, WhiteboardModal } from './ui/Modals';
 import { LifeHud, PauseMenu } from './ui/LifeHud';
 
@@ -23,6 +24,9 @@ export default function App() {
   const menuOpen = useOffice((s) => s.menuOpen);
   const dashboardOpen = useOffice((s) => s.dashboardOpen);
   const shot = useOffice((s) => s.shot);
+  const verDecisiones = useVisible('decisiones');
+  const verCanal = useVisible('canal');
+  const historial = useOmen((o) => o.historial);
   // OMEN: en el celular los paneles se abren en su propia pantalla; tocar un agente la abre sola
   const [panelsOpen, setPanelsOpen] = useState(false);
   useEffect(() => { if (MOBILE && selectedId) setPanelsOpen(true); }, [selectedId]);
@@ -102,13 +106,14 @@ export default function App() {
             <AnimatePresence mode="wait">
               {selectedId ? <AgentPanel key={selectedId} id={selectedId} /> : null}
             </AnimatePresence>
-            {!selectedId && mode === 'overview' && <Bandeja />}
-            {!selectedId && mode === 'overview' && <CommsPanel />}
+            {!selectedId && mode === 'overview' && verDecisiones && <Bandeja />}
+            {!selectedId && mode === 'overview' && verCanal && <CommsPanel />}
           </div>
         </div>
       </div>
 
       {mode === 'life' && <LifeHud />}
+      <AnimatePresence>{historial && <Historial key="historial" />}</AnimatePresence>
 
       <div className="pointer-events-none fixed bottom-20 left-1/2 z-30 -translate-x-1/2">
         <AnimatePresence>{chatWith && (EN_NUBE ? <Charla key={chatWith} id={chatWith} /> : <ChatWindow key={chatWith} id={chatWith} />)}</AnimatePresence>

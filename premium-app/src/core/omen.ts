@@ -20,7 +20,26 @@ type Omen = {
   /** rol del agente (ideas-copy, diseno…) → cosas esperando la revisión de Matías */
   revision: Record<string, number>;
   setRevision: (r: Record<string, number>) => void;
+  /** paneles que Matías ocultó (se recuerda en este navegador) */
+  ocultos: string[];
+  alternarPanel: (id: string) => void;
+  mostrarTodos: (ver: boolean) => void;
+  historial: boolean;
+  verHistorial: (v: boolean) => void;
 };
+
+export const PANELES: { id: string; nombre: string }[] = [
+  { id: 'resumen', nombre: 'Números del día' },
+  { id: 'equipo', nombre: 'Equipo' },
+  { id: 'tareas', nombre: 'Tareas' },
+  { id: 'actividad', nombre: 'Actividad reciente' },
+  { id: 'decisiones', nombre: 'Espera tu decisión' },
+  { id: 'canal', nombre: 'Canal del equipo' },
+];
+const leerOcultos = (): string[] => {
+  try { return JSON.parse(localStorage.getItem('omen-paneles') || '[]'); } catch { return []; }
+};
+const guardarOcultos = (o: string[]) => { try { localStorage.setItem('omen-paneles', JSON.stringify(o)); } catch { /* nada */ } };
 
 export const useOmen = create<Omen>((set, get) => ({
   dia: leerModo(),
@@ -31,4 +50,20 @@ export const useOmen = create<Omen>((set, get) => ({
   },
   revision: {},
   setRevision: (revision) => set({ revision }),
+  ocultos: leerOcultos(),
+  alternarPanel: (id) => {
+    const o = get().ocultos.includes(id) ? get().ocultos.filter((x) => x !== id) : [...get().ocultos, id];
+    guardarOcultos(o);
+    set({ ocultos: o });
+  },
+  mostrarTodos: (ver) => {
+    const o = ver ? [] : PANELES.map((p) => p.id);
+    guardarOcultos(o);
+    set({ ocultos: o });
+  },
+  historial: false,
+  verHistorial: (historial) => set({ historial }),
 }));
+
+/** ¿está visible este panel? */
+export const useVisible = (id: string) => useOmen((o) => !o.ocultos.includes(id));

@@ -53,12 +53,15 @@ export function Progress({ value, color = '#7c9cff', h = 6 }: { value: number; c
   );
 }
 
-export function Section({ title, right, children, className = '' }: { title: string; right?: ReactNode; children: ReactNode; className?: string }) {
+export function Section({ title, right, children, className = '', panel }: { title: string; right?: ReactNode; children: ReactNode; className?: string; panel?: string }) {
   return (
     <section className={`panel p-3 ${className}`}>
-      <div className="mb-2 flex items-center justify-between">
+      <div className="mb-2 flex items-center justify-between gap-2">
         <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">{title}</h3>
-        {right}
+        <div className="flex items-center gap-2">
+          {right}
+          {panel && <Minimizar panel={panel} />}
+        </div>
       </div>
       {children}
     </section>
@@ -82,3 +85,13 @@ export function Btn({ children, onClick, variant = 'ghost', disabled, title, cla
 }
 
 export const clock = (ts: number) => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+/** OMEN: botón para ocultar un panel (se vuelve a mostrar desde "Paneles" arriba) */
+export function Minimizar({ panel }: { panel: string }) {
+  return (
+    <span role="button" tabIndex={0} title="Ocultar este panel (se vuelve a abrir desde Paneles)"
+      onClick={(e) => { e.stopPropagation(); useOmen.getState().alternarPanel(panel); }}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); useOmen.getState().alternarPanel(panel); } }}
+      className="inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-md text-[15px] leading-none text-white/45 hover:bg-white/10 hover:text-white">–</span>
+  );
+}

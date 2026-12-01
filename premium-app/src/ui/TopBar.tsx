@@ -1,4 +1,5 @@
-import { useOmen } from '../core/omen';
+import { EN_NUBE, PANELES, useOmen } from '../core/omen';
+import { MOBILE } from '../core/lite';
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useOffice, type CameraPreset } from '../store/useOffice';
@@ -48,6 +49,47 @@ function Settings() {
 }
 
 /** Camera shots for recording: the UI hides while one plays, Esc stops it. */
+/** OMEN: abrir el historial del equipo */
+function HistorialBoton() {
+  return (
+    <button onClick={() => useOmen.getState().verHistorial(true)} className="panel flex h-[38px] items-center gap-1.5 px-3 text-[13px] font-semibold hover:bg-white/8" title="Lo que hizo el equipo, tus decisiones y las charlas">
+      🕘 Historial
+    </button>
+  );
+}
+
+/** OMEN: elegir qué paneles se ven */
+function PanelesMenu() {
+  const [open, setOpen] = useState(false);
+  const ocultos = useOmen((o) => o.ocultos);
+  const { alternarPanel, mostrarTodos } = useOmen.getState();
+  const visibles = PANELES.length - ocultos.length;
+  return (
+    <div className="relative">
+      <button onClick={() => setOpen(!open)} className="panel flex h-[38px] items-center gap-1.5 px-3 text-[13px] font-semibold hover:bg-white/8" title="Mostrar u ocultar paneles">
+        ▦ Paneles <span className="text-white/50">{visibles}/{PANELES.length}</span>
+      </button>
+      {open && (
+        <div className="panel absolute right-0 top-[46px] z-50 w-[250px] p-2">
+          {PANELES.map((p) => {
+            const ver = !ocultos.includes(p.id);
+            return (
+              <button key={p.id} onClick={() => alternarPanel(p.id)} className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-[13px] hover:bg-white/8">
+                <span className="flex h-4 w-4 items-center justify-center rounded border text-[11px] font-bold" style={ver ? { background: '#A3D801', borderColor: '#A3D801', color: '#171715' } : { borderColor: 'rgba(255,255,255,.3)' }}>{ver ? '✓' : ''}</span>
+                {p.nombre}
+              </button>
+            );
+          })}
+          <div className="mt-1 flex gap-1.5 border-t border-white/10 pt-2">
+            <button onClick={() => mostrarTodos(true)} className="flex-1 rounded-lg px-2 py-1.5 text-[12px] font-semibold hover:bg-white/8">Mostrar todos</button>
+            <button onClick={() => mostrarTodos(false)} className="flex-1 rounded-lg px-2 py-1.5 text-[12px] font-semibold hover:bg-white/8">Vista limpia</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** OMEN: alternar oficina de día / de noche */
 function ModoBoton() {
   const dia = useOmen((o) => o.dia);
@@ -131,6 +173,8 @@ export function TopBar() {
       )}
 
       <div className="ml-auto flex items-center gap-2">
+        {EN_NUBE && <HistorialBoton />}
+        {!MOBILE && <PanelesMenu />}
         <ModoBoton />
         {s.mode === 'overview' && <Shots />}
         <Settings />

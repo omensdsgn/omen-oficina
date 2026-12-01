@@ -34,7 +34,7 @@ export function CommsFeed({ filter, max = 60, height = 'max-h-72' }: { filter?: 
 
 export function CommsPanel() {
   return (
-    <Section title="Canal del equipo" right={<span className="flex items-center gap-1 text-[11px] text-emerald-300"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />en vivo</span>}>
+    <Section title="Canal del equipo" panel="canal" right={<span className="flex items-center gap-1 text-[11px] text-emerald-300"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />en vivo</span>}>
       <CommsFeed />
     </Section>
   );
