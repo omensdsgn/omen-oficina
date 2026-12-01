@@ -231,7 +231,7 @@ const OUTSIDE: Item[] = [
 ];
 
 /** Raised garden beds on the lawn: edges, corners, grass and plants. */
-function GardenBed({ x0, z0 }: { x0: number; z0: number }) {
+export function GardenBed({ x0, z0 }: { x0: number; z0: number }) {
   const list: Item[] = [
     ['B:GardenEdge_01', x0, 0.15, z0], ['B:GardenEdge_01', x0, 0.15, z0 + 2.5], ['B:GardenEdge_01', x0 + 2.5, 0.15, z0], ['B:GardenEdge_01', x0 + 2.5, 0.15, z0 + 2.5],
     ['B:GardenEdge_01', x0, 0.15, z0, H], ['B:GardenEdge_01', x0, 0.15, z0 + 5, H],
@@ -243,7 +243,7 @@ function GardenBed({ x0, z0 }: { x0: number; z0: number }) {
 }
 
 /** Utility yard east of the building: ducts, pipes, gas bottles on a concrete pad. */
-const YARD: Item[] = [
+export const YARD: Item[] = [
   ...[20.6, 23.1, 25.6].flatMap((x) => [7.5, 10, 12.5].map((z): Item => ['B:Floor_Concrete_01', x, -0.005, z])),
   // duct run 1 (02 series, along z)
   ['Ducting_02_Cap', 21.6, 0.4, 7.7, H], ['Ducting_02_Long', 21.6, 0.4, 7.7, H], ['Ducting_02_Vent_Side', 21.6, 0.4, 10.7, H], ['Ducting_02_Short', 21.6, 0.4, 11.7, H],
@@ -264,6 +264,24 @@ const YARD: Item[] = [
   ['Concrete_Cube_01', 20.9, 0, 15.3], ['Concrete_Cube_01', 27.6, 0, 15.3],
 ];
 
+
+// OMEN: sin caños, ductos, garrafas, bicicleteros ni postes: la oficina está en un piso alto.
+const DROP = /^(Spouting|BikeStand|Benchseat|Trashbin|Rubbish|Concrete_Cube|Pole_01|Sculpture|Aircon|B:WeatherCover|B:Pillar_Metal|B:Floor_Concrete|B:Window_Net)/;
+const OUTSIDE_OMEN = OUTSIDE.filter((it) => !DROP.test(it[0]));
+
+/** Terraza este (donde estaba el patio de servicio): deck de madera, plantas grandes, sillones y puffs. */
+const TERRACE: Item[] = [
+  ...[20, 22.5, 25, 27.5, 30].flatMap((x) => [-2.5, 0, 2.5, 5, 7.5, 10, 12.5, 15].map((z): Item => ['B:Floor_Wood_01', x, 0.01, z])),
+  ['Couch_02', 25.2, 0, 3.4, P], ['Couch_02', 25.2, 0, 7.6], ['Table_Round_01', 25.2, 0, 5.5],
+  ['Chair_BeanBag_01', 22.4, 0, 11.5], ['Chair_BeanBag_03', 24.2, 0, 12.6], ['Chair_BeanBag_02', 28.6, 0, 12.0],
+  ['Table_Round_01', 29.0, 0, 1.0], ['Chair_04', 29.0, 0, 0.1], ['Chair_04', 29.0, 0, 1.9, P],
+  ['Plant_09', 21.0, 0, -1.6], ['Plant_10', 31.8, 0, -1.6], ['Plant_13', 31.8, 0, 6.0], ['Plant_09', 31.8, 0, 14.5],
+  ['Plant_10', 21.0, 0, 16.2], ['Plant_13', 26.5, 0, 16.2], ['Plant_11', 21.0, 0, 5.5], ['Small_Hedge_01', 31.6, 0, 9.5, H],
+  // la terraza oeste se alarga: más deck y plantas
+  ...[-27.5].flatMap((x) => [5, 7.5, 10].map((z): Item => ['B:Floor_Wood_01', x, 0.01, z])),
+  ['Plant_09', -26.8, 0, 4.4], ['Plant_13', -26.8, 0, 12.0],
+];
+
 export function Fitout() {
   return (
     <group>
@@ -280,10 +298,8 @@ export function Fitout() {
       <Items list={CORRIDOR} />
       <Items list={WORKSPACE} />
       <Items list={PILLARS} />
-      <Items list={OUTSIDE} />
-      <Items list={YARD} />
-      <GardenBed x0={-22.95} z0={-12.5} />
-      <GardenBed x0={31.0} z0={-14.0} />
+      <Items list={OUTSIDE_OMEN} />
+      <Items list={TERRACE} />
       <Ceiling />
     </group>
   );

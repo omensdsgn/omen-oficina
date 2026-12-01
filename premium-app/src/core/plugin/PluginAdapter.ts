@@ -39,6 +39,8 @@ function describe(tool = '', input: Record<string, unknown> = {}) {
   return tool || 'action';
 }
 
+const CLOUD = (() => { try { return !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || new URLSearchParams(location.search).has('cloud'); } catch { return false; } })();
+
 export const replayUrl = () => { try { return new URLSearchParams(location.search).get('replay'); } catch { return null; } };
 
 // In render mode (?render=…, frames stepped by hand) a recording plays on the render clock instead of
@@ -87,16 +89,45 @@ export class PluginAdapter implements AgentDataAdapter {
     this.onStatus?.('connecting');
     const replay = replayUrl();
     if (replay) { this.replay(replay); return; }
+    if (CLOUD) { this.cloud(); return; }
     fetch('/team').then((r) => r.json()).then((j) => { if (Array.isArray(j.team)) this.team(j.team); }).catch(() => {});
     this.es = new EventSource('/events');
     this.es.onopen = () => this.onStatus?.('open');
     this.es.onerror = () => this.onStatus?.('error');
-    this.es.onmessage = (e) => {
-      try {
-        const data = JSON.parse(e.data);
-        for (const ev of Array.isArray(data) ? data : [data]) this.handle(ev);
-      } catch { /* ignore malformed */ }
+    this.es.onmessage = (e) => this.receive(e.data);
+  }
+
+  private receive(raw: string) {
+    try {
+      const data = JSON.parse(raw);
+      for (const ev of Array.isArray(data) ? data : [data]) this.handle(ev);
+    } catch { /* ignore malformed */ }
+  }
+
+  // OMEN: in the cloud (oficina.omenstu.com) the events arrive over a WebSocket from the Worker,
+  // fed by the bridge on the PC. Same events, same handling.
+  private ws: WebSocket | null = null;
+  private wsTries = 0;
+  private wsPing: ReturnType<typeof setInterval> | null = null;
+  private closed = false;
+  private cloud() {
+    this.closed = false;
+    fetch('/api/team').then((r) => r.json()).then((j) => { if (Array.isArray(j.team) && j.team.length) this.team(j.team); }).catch(() => {});
+    const open = () => {
+      if (this.closed) return;
+      const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/ws`);
+      this.ws = ws;
+      ws.onopen = () => { this.wsTries = 0; this.onStatus?.('open'); };
+      ws.onmessage = (e) => { if (e.data !== 'pong') this.receive(String(e.data)); };
+      ws.onclose = () => {
+        if (this.closed) return;
+        this.onStatus?.('error');
+        const wait = Math.min(15000, 1000 * 2 ** this.wsTries++);
+        this.timers.push(setTimeout(open, wait));
+      };
     };
+    open();
+    this.wsPing = setInterval(() => { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send('ping'); }, 30000);
   }
 
   private async replay(file: string) {
@@ -116,6 +147,10 @@ export class PluginAdapter implements AgentDataAdapter {
   }
 
   disconnect() {
+    this.closed = true;
+    this.ws?.close();
+    this.ws = null;
+    if (this.wsPing) clearInterval(this.wsPing);
     this.es?.close();
     this.es = null;
     this.timers.forEach(clearTimeout);

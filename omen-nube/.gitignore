@@ -1,0 +1,6 @@
+node_modules/
+public/models/
+puente/puente.json
+puente/puente.log
+.dev.vars
+.wrangler/

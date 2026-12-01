@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { MOBILE } from './core/lite';
 import { AnimatePresence } from 'motion/react';
 import { OfficeScene } from './scene/OfficeScene';
 import { RENDER } from './scene/RenderController';
@@ -19,6 +20,9 @@ export default function App() {
   const menuOpen = useOffice((s) => s.menuOpen);
   const dashboardOpen = useOffice((s) => s.dashboardOpen);
   const shot = useOffice((s) => s.shot);
+  // OMEN: en el celular los paneles se abren en su propia pantalla; tocar un agente la abre sola
+  const [panelsOpen, setPanelsOpen] = useState(false);
+  useEffect(() => { if (MOBILE && selectedId) setPanelsOpen(true); }, [selectedId]);
 
   // While a camera shot plays (for recording), hide every overlay and the 3D labels; Esc stops it.
   useEffect(() => {
@@ -65,7 +69,27 @@ export default function App() {
         <OfficeScene />
       </div>
 
-      <div className={`pointer-events-none absolute inset-0 z-10 flex flex-col ${shot && RENDER?.ui !== 'full' ? 'invisible' : ''}`}>
+      {MOBILE && !shot && !panelsOpen && mode === 'overview' && (
+        <button type="button" onClick={() => setPanelsOpen(true)}
+          className="fixed bottom-5 right-5 z-40 rounded-full border-2 border-[#A3D801] bg-[#171715]/90 px-5 py-3 text-[15px] font-bold text-[#fafaf8] shadow-lg active:scale-95">
+          ☰ Paneles
+        </button>
+      )}
+      {MOBILE && panelsOpen && (
+        <div className="fixed inset-0 z-40 overflow-y-auto bg-[#0b1222]/95 pb-28 backdrop-blur-sm">
+          <TopBar />
+          <div className="flex flex-col gap-3 px-4 pt-3 [&>*]:!w-full [&>*]:!max-w-none">
+            <Dashboard />
+            {selectedId ? <AgentPanel key={selectedId} id={selectedId} /> : <CommsPanel />}
+          </div>
+          <button type="button" onClick={() => { setPanelsOpen(false); useOffice.getState().select(null); }}
+            className="fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-full bg-[#A3D801] px-6 py-3 text-[15px] font-bold text-[#171715] shadow-lg active:scale-95">
+            ✕ Volver a la oficina
+          </button>
+        </div>
+      )}
+
+      <div className={`pointer-events-none absolute inset-0 z-10 flex flex-col ${shot && RENDER?.ui !== 'full' ? 'invisible' : ''} ${MOBILE ? 'hidden' : ''}`}>
         <TopBar />
         <div className="flex min-h-0 flex-1 gap-3 px-4 pb-3 pt-3">
           {dashboardOpen && <Dashboard />}

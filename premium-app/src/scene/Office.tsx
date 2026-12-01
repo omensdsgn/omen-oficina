@@ -13,6 +13,7 @@ import {
 } from '../world/layout';
 import { Bookcase, StaffDesk, Workstation } from './Furniture';
 import { Fitout } from './Fitout';
+import { City, Slab } from './City';
 import { StaticBatch } from './StaticBatch';
 import { SecurityLive } from './Security';
 import { BEACONS, TV_Z, VIDEO_WALL } from './socScreens';
@@ -198,7 +199,7 @@ const PINES = (() => {
   return out;
 })();
 
-function Pines() {
+export function Pines() {
   const crown = useRef<THREE.InstancedMesh>(null!);
   const trunk = useRef<THREE.InstancedMesh>(null!);
   const geo = useMemo(() => ({
@@ -231,31 +232,16 @@ function Pines() {
   );
 }
 
-const LAMPS = [-13, -5, 3, 11];
+/** OMEN: la oficina en un piso alto de una torre (losa, baranda de vidrio y ciudad alrededor). */
 function Outside() {
-  const walk = useMemo(() => Array.from({ length: 18 }, (_, i) => FLOOR.minX - 2.5 + i * PIECE), []);
   return (
     <group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.03, 0]} receiveShadow>
-        <planeGeometry args={[220, 220]} />
-        <meshStandardMaterial color="#2c4a2c" roughness={1} />
-      </mesh>
-      {walk.map((x) => <Prop key={x} name="B:Floor_Concrete_01" position={[x, -0.01, FLOOR.maxZ + 1.0]} />)}
-      {[-17, -9, -1, 7, 15].map((x, i) => <Prop key={x} name="Tree_Round_01" position={[x, 0, FLOOR.maxZ + 6]} scale={1.4 + (i % 2) * 0.3} />)}
-      <Pines />
-      {/* street lamps, lit for the evening */}
-      {LAMPS.map((x) => (
-        <group key={x} position={[x, 0, FLOOR.maxZ + 3.4]}>
-          <Prop name="LampPost_01" rot={Math.PI} />
-          <mesh position={[0, 3.32, -0.55]}>
-            <sphereGeometry args={[0.12, 10, 8]} />
-            <meshBasicMaterial color={[6, 4.2, 2.2]} toneMapped={false} />
-          </mesh>
-        </group>
-      ))}
-      <pointLight position={[-15, 2.75, 16.3]} intensity={8} distance={7} decay={2} color="#ffd9a8" />
-      {[-21.5, 21.5].map((x) => [-0.5, 3].map((z) => <Prop key={`${x}${z}`} name="Small_Hedge_01" position={[x, 0, z]} rot={Math.PI / 2} />))}
-      <Prop name="Outdoor_Seat_01" position={[-2, 0, FLOOR.maxZ + 4.4]} rot={Math.PI} />
+      <Slab />
+      <City />
+      <Prop name="Outdoor_Seat_01" position={[-2, 0, FLOOR.maxZ + 3.4]} rot={Math.PI} />
+      <Prop name="Plant_09" position={[-6, 0, FLOOR.maxZ + 4.6]} />
+      <Prop name="Plant_10" position={[6, 0, FLOOR.maxZ + 4.6]} />
+      <Prop name="Plant_13" position={[14, 0, FLOOR.maxZ + 4.6]} />
     </group>
   );
 }

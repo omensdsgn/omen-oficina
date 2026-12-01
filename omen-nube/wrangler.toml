@@ -1,0 +1,26 @@
+name = "omen-oficina"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+
+# ACCESS_TEAM y ACCESS_AUD (verificación del token de Access) se cargan en el panel de Cloudflare
+# (Worker → Settings → Variables). keep_vars hace que publicar de nuevo no los borre.
+keep_vars = true
+
+# Solo se entra por oficina.omenstu.com (detrás de Cloudflare Access). Sin dirección *.workers.dev.
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "oficina.omenstu.com", custom_domain = true }]
+
+[assets]
+# public/premium = la oficina compilada · public/models = los modelos de tu PC (se copian al publicar, no van a ningún repo)
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
+
+[[durable_objects.bindings]]
+name = "SALA"
+class_name = "Sala"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Sala"]

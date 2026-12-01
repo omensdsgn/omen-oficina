@@ -1,0 +1,12 @@
+{
+  "name": "omen-oficina",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "publicar": "wrangler deploy",
+    "puente": "node puente/puente.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.169.1"
+  }
+}
