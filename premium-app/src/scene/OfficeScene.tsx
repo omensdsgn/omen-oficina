@@ -1,8 +1,8 @@
 import { Auditoria } from './Auditoria';
 import { useOmen } from '../core/omen';
-import { LITE } from '../core/lite';
-import { Suspense, useEffect, useMemo } from 'react';
-import { Canvas, useThree } from '@react-three/fiber';
+import { CALIDAD_ELEGIDA, LITE, pasarALivianaSola } from '../core/lite';
+import { Suspense, useEffect, useMemo, useRef } from 'react';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Environment, Lightformer } from '@react-three/drei';
 import { EffectComposer, N8AO, Bloom, Vignette, ToneMapping, HueSaturation, BrightnessContrast } from '@react-three/postprocessing';
 import { ToneMappingMode } from 'postprocessing';
@@ -118,6 +118,7 @@ export function OfficeScene() {
       {PERF_SHOT && <PerfProbe />}
 
       {!LITE && <StaticShadows />}
+      {!LITE && !CALIDAD_ELEGIDA && !RENDER && <MedidorFps />}
       {!LITE && <EffectComposer multisampling={2}>
         {/* at eye level a 1.1 m occlusion radius turns every corner brown, so inside it is tighter and lighter */}
         <N8AO aoRadius={inside ? INSIDE.ao.radius : 1.1} intensity={inside ? INSIDE.ao.intensity : 2.6} distanceFalloff={1.2} color="#3a2414" halfRes quality="medium" />
@@ -129,4 +130,22 @@ export function OfficeScene() {
       </EffectComposer>}
     </Canvas>
   );
+}
+
+/** OMEN: mide los cuadros por segundo entre los 5 y los 12 s; si promedia menos de 30, pasa sola a calidad liviana. */
+function MedidorFps() {
+  const t = useRef({ t0: 0, cuadros: 0, listo: false });
+  useFrame((st) => {
+    const m = t.current;
+    if (m.listo || document.hidden) return;
+    const ahora = st.clock.elapsedTime;
+    if (ahora < 5) return;
+    if (!m.t0) m.t0 = ahora;
+    m.cuadros++;
+    if (ahora - m.t0 >= 7) {
+      m.listo = true;
+      if (m.cuadros / (ahora - m.t0) < 30) pasarALivianaSola();
+    }
+  });
+  return null;
 }

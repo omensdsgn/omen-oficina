@@ -1,5 +1,5 @@
 import { EN_NUBE, PANELES, useOmen } from '../core/omen';
-import { MOBILE } from '../core/lite';
+import { LITE, MOBILE, elegirCalidad } from '../core/lite';
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useOffice, type CameraPreset } from '../store/useOffice';
@@ -90,6 +90,16 @@ function PanelesMenu() {
   );
 }
 
+/** OMEN: calidad alta (sombras, brillo, más detalle) o liviana (para compus con gráficos integrados) */
+function CalidadBoton() {
+  return (
+    <button onClick={() => elegirCalidad(LITE ? 'alta' : 'liviana')} className="panel flex h-[38px] items-center gap-1.5 px-3 text-[13px] font-semibold hover:bg-white/8"
+      title={LITE ? 'Calidad liviana: sin sombras ni brillo. Tocá para pasar a alta.' : 'Calidad alta. Si la oficina va lenta, tocá para pasar a liviana.'}>
+      {LITE ? '⚡ Liviana' : '✨ Alta'}
+    </button>
+  );
+}
+
 /** OMEN: alternar oficina de día / de noche */
 function ModoBoton() {
   const dia = useOmen((o) => o.dia);
@@ -176,6 +186,7 @@ export function TopBar() {
         {EN_NUBE && <HistorialBoton />}
         {!MOBILE && <PanelesMenu />}
         <ModoBoton />
+        {!MOBILE && <CalidadBoton />}
         {s.mode === 'overview' && <Shots />}
         <Settings />
       </div>
