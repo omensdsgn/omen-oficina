@@ -1,23 +1,18 @@
 // OMEN: "Espera tu decisión". Lo que dejó el equipo (ideas, piezas, consultas) queda acá hasta que Matías decide,
 // aunque no esté conectado cuando corren los agentes. La decisión se guarda en la oficina y el equipo la aplica
 // en su próxima corrida. Solo existe en la nube (oficina.omenstu.com).
-import { useCallback, useEffect, useState } from 'react';
-
-type Item = { id: string; titulo: string; tipo?: string; red?: string; resumen?: string; necesita?: string; archivo?: string };
-type Decision = { id: string; decision: 'aprobar' | 'cambios' | 'descartar' | 'pedido'; nota?: string | null; ts: number; aplicada: number };
-type Datos = { bandeja: { items: Item[]; ts: number | null }; resumenes: { texto: string; ts: number }[]; decisiones: Decision[] };
-
-import { EN_NUBE, useOmen } from '../core/omen';
+import { useState } from 'react';
+import { EN_NUBE } from '../core/omen';
+import { useBandeja, type Decision, type ItemBandeja } from '../core/bandeja';
 import { Minimizar } from './common';
 const LIMA = '#A3D801';
 const hora = (ts: number) => new Date(ts).toLocaleString('es-AR', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
 const ETIQUETA: Record<Decision['decision'], string> = { aprobar: 'Aprobada', cambios: 'Cambios pedidos', descartar: 'Descartada', pedido: 'Pedido' };
 
 export function Bandeja({ fill = false }: { fill?: boolean }) {
-  const [datos, setDatos] = useState<Datos | null>(null);
+  const datos = useBandeja((b) => b.datos);
+  const cargar = useBandeja((b) => b.cargar);
   const [abierta, setAbierta] = useState(true);
-  const [nota, setNota] = useState<Record<string, string>>({});
-  const [editando, setEditando] = useState<string | null>(null);
   const [enviando, setEnviando] = useState<string | null>(null);
   const [pedido, setPedido] = useState('');
   const [aviso, setAviso] = useState<string | null>(null);
@@ -51,36 +46,7 @@ export function Bandeja({ fill = false }: { fill?: boolean }) {
     rec.start();
   };
 
-  const cargar = useCallback(() => {
-    fetch('/api/bandeja', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d: Datos | null) => {
-      if (!d) return;
-      setDatos(d);
-      // cada pendiente le pertenece a un agente: las ideas a Ideas y copy, las piezas a Diseño
-      const decididas = new Set(d.decisiones.map((x) => x.id));
-      const rev: Record<string, number> = {};
-      for (const it of d.bandeja.items) if (!decididas.has(it.id)) { const r = /pieza/i.test(it.tipo ?? '') ? 'diseno' : 'ideas-copy'; rev[r] = (rev[r] ?? 0) + 1; }
-      useOmen.getState().setRevision(rev);
-    }).catch(() => {});
-  }, []);
-  useEffect(() => {
-    if (!EN_NUBE) return;
-    cargar();
-    const t = setInterval(cargar, 30000);
-    const foco = () => cargar();
-    window.addEventListener('focus', foco);
-    return () => { clearInterval(t); window.removeEventListener('focus', foco); };
-  }, [cargar]);
-
   if (!EN_NUBE) return null;
-
-  const decidir = async (id: string, decision: Decision['decision']) => {
-    setEnviando(id);
-    try {
-      await fetch('/api/bandeja/decision', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, decision, nota: decision === 'cambios' ? nota[id] || '' : null }) });
-      setEditando((e) => (e === id ? null : e));
-      cargar();
-    } finally { setEnviando(null); }
-  };
 
   const items = datos?.bandeja.items ?? [];
   const dec = new Map((datos?.decisiones ?? []).filter((d) => d.decision !== 'pedido').map((d) => [d.id, d]));
@@ -118,41 +84,47 @@ export function Bandeja({ fill = false }: { fill?: boolean }) {
             </div>
           )}
           {!items.length && <p className="text-[12.5px] text-white/50">Nada pendiente. Cuando el equipo termine algo, aparece acá y queda hasta que decidas.</p>}
-          {items.map((it) => {
-            const d = dec.get(it.id);
-            return (
-              <div key={it.id} className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="text-[13.5px] font-bold leading-snug">{it.titulo}</div>
-                  {(it.tipo || it.red) && <span className="shrink-0 rounded-full border border-white/15 px-2 py-0.5 text-[10.5px] text-white/70">{[it.tipo, it.red].filter(Boolean).join(' · ')}</span>}
-                </div>
-                {it.resumen && <p className="mt-1 text-[12.5px] leading-snug text-white/75">{it.resumen}</p>}
-                {it.necesita && <p className="mt-1 text-[12px] leading-snug text-white/55">Necesita de vos: {it.necesita}</p>}
-                {d ? (
-                  <p className="mt-2 text-[12px] font-bold" style={{ color: d.decision === 'descartar' ? '#ff9b8f' : LIMA }}>
-                    {ETIQUETA[d.decision]}{d.nota ? `: “${d.nota}”` : ''} · {d.aplicada ? 'el equipo ya la aplicó' : 'se aplica en la próxima corrida'}
-                  </p>
-                ) : editando === it.id ? (
-                  <div className="mt-2 flex flex-col gap-2">
-                    <textarea value={nota[it.id] ?? ''} onChange={(e) => setNota({ ...nota, [it.id]: e.target.value })} rows={3} placeholder="¿Qué cambiarías?"
-                      className="w-full rounded-lg border border-white/15 bg-black/30 px-2.5 py-2 text-[13px] text-[#fafaf8] outline-none focus:border-[#A3D801]" />
-                    <div className="flex gap-2">
-                      <button type="button" disabled={enviando === it.id} onClick={() => decidir(it.id, 'cambios')} className="rounded-full px-3.5 py-1.5 text-[12.5px] font-bold text-[#171715] active:scale-95" style={{ background: LIMA }}>Enviar</button>
-                      <button type="button" onClick={() => setEditando(null)} className="rounded-full border border-white/20 px-3.5 py-1.5 text-[12.5px] active:scale-95">Cancelar</button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    <button type="button" disabled={enviando === it.id} onClick={() => decidir(it.id, 'aprobar')} className="rounded-full border-2 px-3.5 py-1 text-[12.5px] font-bold transition hover:text-[#171715] active:scale-95" style={{ borderColor: LIMA }}
-                      onMouseEnter={(e) => (e.currentTarget.style.background = LIMA)} onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}>Aprobar</button>
-                    <button type="button" onClick={() => setEditando(it.id)} className="rounded-full border border-white/25 px-3.5 py-1 text-[12.5px] active:scale-95">Pedir cambios</button>
-                    <button type="button" disabled={enviando === it.id} onClick={() => decidir(it.id, 'descartar')} className="rounded-full px-2.5 py-1 text-[12.5px] text-white/50 active:scale-95">Descartar</button>
-                  </div>
-                )}
-              </div>
-            );
-          })}
+          {items.map((it) => <ItemPendiente key={it.id} it={it} d={dec.get(it.id)} />)}
           {datos?.bandeja.ts && <p className="text-[10.5px] text-white/35">Actualizado {hora(datos.bandeja.ts)}</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Una tarjeta de "Espera tu decisión" con sus botones. Se usa en la bandeja y en la ficha de cada agente. */
+export function ItemPendiente({ it, d }: { it: ItemBandeja; d?: Decision }) {
+  const enviando = useBandeja((b) => b.enviando);
+  const decidir = useBandeja((b) => b.decidir);
+  const [editando, setEditando] = useState(false);
+  const [nota, setNota] = useState('');
+  return (
+    <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-[#fafaf8]">
+      <div className="flex items-start justify-between gap-2">
+        <div className="text-[13.5px] font-bold leading-snug">{it.titulo}</div>
+        {(it.tipo || it.red) && <span className="shrink-0 rounded-full border border-white/15 px-2 py-0.5 text-[10.5px] text-white/70">{[it.tipo, it.red].filter(Boolean).join(' · ')}</span>}
+      </div>
+      {it.resumen && <p className="mt-1 text-[12.5px] leading-snug text-white/75">{it.resumen}</p>}
+      {it.necesita && <p className="mt-1 text-[12px] leading-snug text-white/55">Necesita de vos: {it.necesita}</p>}
+      {d ? (
+        <p className="mt-2 text-[12px] font-bold" style={{ color: d.decision === 'descartar' ? '#ff9b8f' : LIMA }}>
+          {ETIQUETA[d.decision]}{d.nota ? `: “${d.nota}”` : ''} · {d.aplicada ? 'el equipo ya la aplicó' : 'se aplica en la próxima corrida'}
+        </p>
+      ) : editando ? (
+        <div className="mt-2 flex flex-col gap-2">
+          <textarea value={nota} onChange={(e) => setNota(e.target.value)} rows={3} placeholder="¿Qué cambiarías?"
+            className="w-full rounded-lg border border-white/15 bg-black/30 px-2.5 py-2 text-[13px] text-[#fafaf8] outline-none focus:border-[#A3D801]" />
+          <div className="flex gap-2">
+            <button type="button" disabled={enviando === it.id || !nota.trim()} onClick={async () => { if (await decidir(it.id, 'cambios', nota)) setEditando(false); }} className="rounded-full px-3.5 py-1.5 text-[12.5px] font-bold text-[#171715] disabled:opacity-40 active:scale-95" style={{ background: LIMA }}>Enviar</button>
+            <button type="button" onClick={() => setEditando(false)} className="rounded-full border border-white/20 px-3.5 py-1.5 text-[12.5px] active:scale-95">Cancelar</button>
+          </div>
+        </div>
+      ) : (
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button type="button" disabled={enviando === it.id} onClick={() => decidir(it.id, 'aprobar')} className="rounded-full border-2 px-3.5 py-1 text-[12.5px] font-bold transition hover:text-[#171715] active:scale-95" style={{ borderColor: LIMA }}
+            onMouseEnter={(e) => (e.currentTarget.style.background = LIMA)} onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}>Aprobar</button>
+          <button type="button" onClick={() => setEditando(true)} className="rounded-full border border-white/25 px-3.5 py-1 text-[12.5px] active:scale-95">Pedir cambios</button>
+          <button type="button" disabled={enviando === it.id} onClick={() => decidir(it.id, 'descartar')} className="rounded-full px-2.5 py-1 text-[12.5px] text-white/50 active:scale-95">Descartar</button>
         </div>
       )}
     </div>

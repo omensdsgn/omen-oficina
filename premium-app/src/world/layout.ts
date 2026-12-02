@@ -236,8 +236,9 @@ export const SOC_FREE_SEAT: Spot = { x: SOC_DESKS[4].x, z: SOC_DESKS[4].z + 0.82
 
 /** Big plants: [x, z, model]. */
 export const PLANTS: [number, number, string][] = [
-  [-19.2, -14.2, 'Plant_13'], [-10.8, -14.2, 'Plant_12'], [-3.3, -14.2, 'Plant_06'], [19.2, -14.2, 'Plant_14'],
-  [-19.2, 14.2, 'Plant_14'], [-10.8, 14.2, 'Plant_12'], [19.2, 14.2, 'Plant_14'], [3.3, 14.2, 'Plant_12'],
+  // OMEN: separadas de las esquinas para que las hojas no atraviesen las paredes
+  [-19.0, -14.0, 'Plant_13'], [-11.0, -14.0, 'Plant_12'], [-3.5, -14.0, 'Plant_06'], [18.6, -13.6, 'Plant_14'],
+  [-18.6, 13.6, 'Plant_14'], [-11.0, 14.0, 'Plant_12'], [18.6, 13.6, 'Plant_14'], [3.5, 14.0, 'Plant_12'],
   [-9.35, -2.05, 'Plant_05'], [1.7, -1.7, 'Plant_04'], [19.35, -0.4, 'Plant_06'],
 ];
 /**

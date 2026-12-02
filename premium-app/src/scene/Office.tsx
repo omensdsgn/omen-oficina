@@ -37,6 +37,8 @@ interface Leaf { model: string; x: number; z: number; swing: number; offset?: [n
 interface Piece {
   key: string; model: string; pos: [number, number, number]; rot: number; palette: Palette; low: boolean;
   blinds?: string; elevator?: boolean; pillar?: string; hide?: string[];
+  /** OMEN: en un encuentro con otra pared esta pieza se achica unos milímetros (largo, alto y espesor) para no compartir caras y parpadear */
+  ajuste?: { sx: number; sy: number; sz: number; dx: number; dz: number };
   /** Door leaves, the middle and half width of the opening (piece frame x), and whether there are light switches beside it. */
   door?: { leaves: Leaf[]; mid: number; half: number; switches: boolean };
 }
@@ -47,6 +49,34 @@ const double = (): Piece['door'] => ({
   mid: 2.5, half: LARGE_DOOR_HALF, switches: true,
   leaves: [{ model: 'B:Door_Large_01_L', x: 2.5 - LARGE_DOOR_HALF, z: 0.11, swing: -1 }, { model: 'B:Door_Large_01_R', x: 2.5 + LARGE_DOOR_HALF, z: 0.11, swing: 1 }],
 });
+
+/** ¿El punto P cae sobre la pared q (incluidos sus extremos)? */
+const sobre = (P: [number, number], q: { a: [number, number]; b: [number, number] }) => {
+  const [ax, az] = q.a, [bx, bz] = q.b;
+  const cross = (bx - ax) * (P[1] - az) - (bz - az) * (P[0] - ax);
+  if (Math.abs(cross) > 1e-6) return false;
+  const t = ((P[0] - ax) * (bx - ax) + (P[1] - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2);
+  return t > -1e-6 && t < 1 + 1e-6;
+};
+const extremo = (P: [number, number], q: { a: [number, number]; b: [number, number] }) =>
+  (Math.abs(P[0] - q.a[0]) < 1e-6 && Math.abs(P[1] - q.a[1]) < 1e-6) || (Math.abs(P[0] - q.b[0]) < 1e-6 && Math.abs(P[1] - q.b[1]) < 1e-6);
+/** En un encuentro manda la pared que pasa de largo o, entre dos que terminan ahí, la que está antes en la lista; la otra se recorta. */
+function seRecorta(r: number, P: [number, number]) {
+  const run = WALL_RUNS[r];
+  const alongX = run.a[1] === run.b[1];
+  return WALL_RUNS.some((q, k) => {
+    if (k === r) return false;
+    const qAlongX = q.a[1] === q.b[1];
+    if (qAlongX === alongX) return false; // paralelas (seguidas o espalda con espalda): no se pisan las caras
+    if (!sobre(P, q)) return false;
+    return !extremo(P, q) || k < r;
+  });
+}
+const RECORTE = 0.02, ESPESOR = 0.15, MARGEN = 0.01, BAJA = 0.016;
+
+const COLUMNITA: Record<string, [number, number, number]> = {
+  'B:Wall_Glass_Pillar_01': [-0.1085 * 0.05, 0, -0.1085 * 0.05], 'B:Wall_Glass_Pillar_02': [-0.083 * 0.05, 0, -0.083 * 0.05],
+};
 
 function wallPieces(): Piece[] {
   // Cycle through the variants (window frames, blind positions) so every one of them shows up somewhere.
@@ -63,7 +93,22 @@ function wallPieces(): Piece[] {
     const front = at(1), back = at(-1);
     const S = STYLE_PREFIX[front?.style ?? 'blank'];
     const glassy = kind.startsWith('glass') || kind.startsWith('low');
-    const base = { key: `${r}-${i}`, pos: p.pos, rot: p.rot, palette: (glassy ? '01' : front?.walls ?? '01') as Palette, low: kind === 'low' || kind === 'lowgap' };
+    // recorte en los encuentros: la pieza en el extremo de la pared, si otra pared manda ahí
+    let ajuste: Piece['ajuste'];
+    {
+      const L = PIECE * (wide ? 2 : 1);
+      const P = (s: number): [number, number] => (p.alongX ? [s, p.fixed] : [p.fixed, s]);
+      const enLo = seRecorta(r, P(p.lo)) && (p.lo === Math.min(p.alongX ? run.a[0] : run.a[1], p.alongX ? run.b[0] : run.b[1]));
+      const enHi = seRecorta(r, P(p.hi)) && (p.hi === Math.max(p.alongX ? run.a[0] : run.a[1], p.alongX ? run.b[0] : run.b[1]));
+      if (enLo || enHi) {
+        // el x local 0 de la pieza cae en "lo" para las caras +z y -x; en "hi" para -z y +x (ver piecePlacement)
+        const ceroEnLo = (p.alongX && run.face === '+z') || (!p.alongX && run.face === '-x');
+        const ini = ceroEnLo ? enLo : enHi, fin = ceroEnLo ? enHi : enLo;
+        const largo = L - RECORTE * ((ini ? 1 : 0) + (fin ? 1 : 0));
+        ajuste = { sx: largo / L, sy: (2.997 - BAJA) / 2.997, sz: (ESPESOR - 2 * MARGEN) / ESPESOR, dx: ini ? RECORTE : 0, dz: MARGEN };
+      }
+    }
+    const base = { key: `${r}-${i}`, pos: p.pos, rot: p.rot, palette: (glassy ? '01' : front?.walls ?? '01') as Palette, low: kind === 'low' || kind === 'lowgap', ajuste };
     switch (kind) {
       case 'solid': case 'whiteboard': return { ...base, model: `${S}_01` };
       case 'window': {
@@ -154,9 +199,11 @@ function Walls() {
     <>
       {pieces.map((p) => (
         <group key={p.key} position={p.pos} rotation-y={p.rot}>
-          <Prop name={p.model} scale={p.low ? [1, 0.36, 1] : 1} palette={p.palette} hide={p.hide} />
-          {p.blinds && <Prop name={p.blinds} />}
-          {p.pillar && <Prop name={p.pillar} />}
+          <Prop name={p.model} position={p.ajuste ? [p.ajuste.dx, 0, p.ajuste.dz] : undefined}
+            scale={p.ajuste ? [p.ajuste.sx, p.ajuste.sy * (p.low ? 0.36 : 1), p.ajuste.sz] : p.low ? [1, 0.36, 1] : 1} palette={p.palette} hide={p.hide} />
+          {/* OMEN: las cortinas apenas más bajas (su tapa coincidía con la de la pared) y las columnitas de vidrio infladas */}
+          {p.blinds && <Prop name={p.blinds} scale={[1, 0.993, 1]} />}
+          {p.pillar && <Prop name={p.pillar} position={COLUMNITA[p.pillar]} scale={[1.05, 1.004, 1.05]} />}
           {p.door && <Door p={p} />}
           {p.elevator && (
             <>
@@ -687,7 +734,7 @@ function Lounge() {
       <Prop name="Shelf_06" position={[-6.0, 0, -2.28]} />
       <Prop name="Book_Group_04" position={[-5.6, 0.89, -2.28]} />
       <Prop name="Radio_02" position={[-6.4, 0.89, -2.28]} />
-      <Prop name="Plant_14" position={[-9.2, 0, 6.6]} />
+      <Prop name="Plant_14" position={[-8.6, 0, 6.6]} />
       <Prop name="Plant_06" position={[1.4, 0, 5.4]} />
     </group>
   );

@@ -65,9 +65,9 @@ function Stats() {
       <div className="panel col-span-2 px-3 py-2.5">
         <div className="mb-1.5 flex items-center justify-between text-[12px]">
           <span className="truncate font-semibold">{project ? project.title : 'Sin tarea en curso'}</span>
-          <span className="ml-2 shrink-0 rounded px-1.5 py-0.5 text-[10.5px] font-bold uppercase text-muted">{project?.status ?? 'idle'}</span>
+          <span className="ml-2 shrink-0 rounded px-1.5 py-0.5 text-[10.5px] font-bold uppercase text-muted">{({ idle: 'libre', working: 'en curso', completed: 'terminado', queued: 'en cola', error: 'error', paused: 'en pausa' } as Record<string, string>)[project?.status ?? 'idle'] ?? project?.status}</span>
         </div>
-        <Progress value={pct} color={project?.status === 'completed' ? '#22c55e' : '#7c9cff'} h={8} />
+        <Progress value={pct} color={project?.status === 'completed' ? '#4cc9f0' : '#A3D801'} h={8} />
       </div>
     </div>
   );

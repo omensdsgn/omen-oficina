@@ -12,8 +12,22 @@ import { ROOMS, PIECE, MEETING_TABLE, KITCHEN_ISLAND, RECEPTION, LOBBY_SOFA, POO
 const H = Math.PI / 2, P = Math.PI;
 /** [model, x, y, z, rotY?, scale?, rotX?] */
 type Item = [string, number, number, number, number?, number?, number?];
+/** OMEN: centro (x, z) de cada columna; se inflan un 4 % alrededor de él para que sus caras no coincidan con las de las paredes. */
+const COLUMNA: Record<string, [number, number]> = {
+  'B:Pillar_Interior_01': [0, 0], 'B:Pillar_Interior_02': [0, 0], 'B:Pillar_Interior_03': [0, 0.107], 'B:Pillar_Interior_04': [-0.107, 0.107],
+  'B:Pillar_Exterior_01': [0, 0], 'B:Pillar_Exterior_02': [-0.107, 0.107], 'B:Pillar_Exterior_03': [0, 0.107], 'B:Pillar_Exterior_04': [0, 0],
+};
+const INFLA = 1.08;
 const Items = ({ list }: { list: Item[] }) => (
-  <>{list.map(([n, x, y, z, r = 0, s = 1, rx = 0], i) => <Prop key={i} name={n} position={[x, y, z]} rotation={[rx, r, 0]} scale={s} />)}</>
+  <>{list.map(([n, x, y, z, r = 0, s = 1, rx = 0], i) => {
+    const c = COLUMNA[n];
+    if (c) return (
+      <group key={i} position={[x, y, z]} rotation={[rx, r, 0]}>
+        <Prop name={n} position={[c[0] * (1 - INFLA), 0, c[1] * (1 - INFLA)]} scale={[INFLA, 1.003, INFLA]} />
+      </group>
+    );
+    return <Prop key={i} name={n} position={[x, y, z]} rotation={[rx, r, 0]} scale={s} />;
+  })}</>
 );
 
 // ------------------------------------------------------------------ restrooms (women's x -2.5..0, men's x 0..2.5, z 10..15)
@@ -192,10 +206,10 @@ const OUTSIDE: Item[] = [
   // parapet caps on the outer walls, and on the low front wall
   ...range(-20, 30).map((x): Item => ['B:Roof_Side_01', x, 3.0, -14.93]),
   ...range(-20, 20).map((x): Item => ['B:Roof_Side_02', x, 3.0, 14.93]),
-  ...range(-15, 15).map((z): Item => ['B:Roof_Side_02', -19.93, 3.0, z, -H]),
-  ...range(-2.5, 15).map((z): Item => ['B:Roof_Side_01', 19.93, 3.0, z, -H]),
+  ...range(-15, 15).map((z): Item => ['B:Roof_Side_02', -19.93, 2.985, z, -H]),
+  ...range(-2.5, 15).map((z): Item => ['B:Roof_Side_01', 19.93, 2.985, z, -H]),
   // east wing
-  ...range(-15, -2.5).map((z): Item => ['B:Roof_Side_01', 29.93, 3.0, z, -H]),
+  ...range(-15, -2.5).map((z): Item => ['B:Roof_Side_01', 29.93, 2.985, z, -H]),
   ...range(20, 30).map((x): Item => ['B:Roof_Side_02', x, 3.0, -2.57]),
   ['B:Roof_Side_Corner_01', -20, 3.0, -15], ['B:Roof_Side_Corner_01', 30, 3.0, -15], ['B:Roof_Side_Corner_01', -20, 3.0, 15], ['B:Roof_Side_Corner_01', 20, 3.0, 15],
   ['B:Roof_Side_Corner_01', 30, 3.0, -2.5],
@@ -214,7 +228,7 @@ const OUTSIDE: Item[] = [
   ['B:Window_Cover_Glass_01', -19.83, 0, 12.5, -H], ['B:Window_Cover_Pole_01', -19.83, 0, 12.5, -H], ['B:Window_Cover_Pole_01', -19.83, 0, 15, -H],
   // main entrance: canopy on posts, a path to the street, plants either side
   ['B:WeatherCover_01', -15, 0, 16.35], ['B:Pillar_Metal_01', -17.3, 0, 17.55], ['B:Pillar_Metal_01', -12.7, 0, 17.55],
-  ['B:Floor_Concrete_01', -16.25, -0.004, 15.0], ['Plant_12', -18.1, 0, 15.55], ['Plant_12', -11.9, 0, 15.55],
+  ['B:Floor_Concrete_01', -16.25, -0.004, 15.0], ['Plant_12', -18.1, 0, 16.0], ['Plant_12', -11.9, 0, 16.0],
   ['BikeStand_01', -8.0, 0, 17.3, H], ['BikeStand_01', -7.2, 0, 17.3, H], ['BikeStand_01', -6.4, 0, 17.3, H],
   ['Benchseat_01', 3.0, 0, 17.9, P], ['Trashbin_01', 4.6, 0, 17.9], ['Rubbish_02', 4.95, 0, 17.45],
   ['Concrete_Cube_01', -18.9, 0, 16.4], ['Concrete_Cube_01', -11.0, 0, 16.4], ['Pole_01', -4, 0, 16.4], ['Pole_01', 6, 0, 16.4], ['Pole_01', 14, 0, 16.4],

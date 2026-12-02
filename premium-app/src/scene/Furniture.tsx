@@ -68,7 +68,8 @@ export function Cubicle({ x, z, seed = 1 }: { x: number; z: number; seed?: numbe
       {/* back wall (pivot at its right end) and the two sides */}
       <Prop name="CubicalWall_01" position={[1, 0, -0.5]} />
       <Prop name="CubicalWall_01_Half" position={[-1, 0, 0.5]} rot={Math.PI / 2} />
-      <Prop name="CubicalWall_01_Half" position={[1, 0, 0.5]} rot={Math.PI / 2} />
+      {/* OMEN: este lateral coincide con el del puesto de al lado; un poco más chico para que no parpadeen */}
+      <Prop name="CubicalWall_01_Half" position={[1, 0, 0.5]} rot={Math.PI / 2} scale={[0.985, 0.992, 0.75]} />
       {[[-1, -0.5], [1, -0.5], [-1, 0.5], [1, 0.5]].map(([px, pz], i) => <Prop key={i} name="CubicalWall_Pillar_01" position={[px, 0, pz]} />)}
       {/* cork board and sticky notes on the inside of the back wall */}
       <Prop name="CorkBoard_03" position={[-0.45, 0.62, -0.46]} scale={0.38} />

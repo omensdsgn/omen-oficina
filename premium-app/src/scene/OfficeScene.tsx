@@ -1,3 +1,4 @@
+import { Auditoria } from './Auditoria';
 import { useOmen } from '../core/omen';
 import { LITE } from '../core/lite';
 import { Suspense, useEffect, useMemo } from 'react';
@@ -57,14 +58,14 @@ export function OfficeScene() {
   const mode = useOffice((s) => s.mode);
   const inside = useOffice((s) => insideLight(s.mode, s.shot));
   const dia = useOmen((o) => o.dia); // OMEN: de día / de noche
-  const cielo = dia ? '#cdd9e5' : '#0b1222';
+  const cielo = dia ? '#e4e9ee' : '#0b1222';
   return (
     <Canvas
       shadows={LITE ? false : { type: THREE.PCFSoftShadowMap }}
       dpr={RENDER ? RENDER.dpr : LITE ? 1 : [1, 1.5]}
       frameloop={RENDER ? 'never' : 'always'}
       style={RENDER ? { position: 'fixed', left: 0, top: 0, width: RENDER.w, height: RENDER.h } : undefined}
-      camera={{ position: PRESETS.overview.pos.toArray(), fov: 45, near: 0.1, far: 280 }}
+      camera={{ position: PRESETS.overview.pos.toArray(), fov: 45, near: 0.1, far: 330 }}
       gl={{ antialias: LITE, toneMapping: LITE ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping, stencil: false, preserveDrawingBuffer: !!RENDER }}
       onCreated={(state) => { if (import.meta.env.DEV) (window as unknown as { __r3f: unknown }).__r3f = state; }}
       onPointerMissed={() => { if (mode === 'overview') select(null); }}
@@ -72,7 +73,7 @@ export function OfficeScene() {
     >
       {/* evening: dark outside, the office lit warm from inside */}
       <color attach="background" args={[cielo]} />
-      <fog key={cielo} attach="fog" args={[cielo, 70, 165]} />
+      <fog key={cielo} attach="fog" args={[cielo, dia ? 150 : 120, dia ? 340 : 310]} />
 
       <hemisphereLight args={dia ? ['#e4eef8', '#8d8273'] : ['#4a5f8f', '#2a1d14']} intensity={inside ? INSIDE.hemisphere : dia ? 1.15 : 0.6} />
       <ambientLight intensity={inside ? INSIDE.ambient : dia ? 0.35 : 0.1} color={dia ? '#ffffff' : '#ffe2c2'} />
@@ -89,8 +90,8 @@ export function OfficeScene() {
         shadow-camera-bottom={-30}
         shadow-camera-near={1}
         shadow-camera-far={110}
-        shadow-bias={-0.0003}
-        shadow-normalBias={0.03}
+        shadow-bias={-0.0006}
+        shadow-normalBias={0.07}
         shadow-radius={4}
       />
       {!LITE && <ShadowRoof />}
@@ -112,6 +113,7 @@ export function OfficeScene() {
         <Player />
       </Suspense>
       <CameraDirector />
+      <Auditoria />
       {RENDER && <RenderController />}
       {PERF_SHOT && <PerfProbe />}
 

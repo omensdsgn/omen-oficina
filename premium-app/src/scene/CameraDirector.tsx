@@ -7,7 +7,7 @@ import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import * as THREE from 'three';
 import { useOffice, type CameraPreset } from '../store/useOffice';
 import { findShot, shotAt } from './shots';
-import { shotCamera } from '../world/runtime';
+import { agentBodies, shotCamera } from '../world/runtime';
 import { RENDER } from './RenderController';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -35,6 +35,16 @@ export function CameraDirector() {
   const shotClock = useRef(0);
 
   useEffect(() => { shotClock.current = 0; if (!shotId) shotCamera.active = false; }, [shotId]);
+  // OMEN: al elegir un agente la cámara se acerca a él; al cerrar la ficha vuelve a la vista general
+  const elegido = useOffice((s) => s.selectedId);
+  useEffect(() => {
+    if (useOffice.getState().mode !== 'overview') return;
+    if (!elegido) { flight.current = PRESETS[useOffice.getState().preset ?? 'overview'] ?? PRESETS.overview; return; }
+    const b = agentBodies[elegido];
+    if (!b) return;
+    const look = new THREE.Vector3(b.x + 2.2, 0.9, b.z); // el agente queda a la izquierda; la ficha ocupa la derecha
+    flight.current = { pos: look.clone().add(new THREE.Vector3(3.8, 7.0, 7.6)), look };
+  }, [elegido]);
   // OMEN (solo para revisar): ?debugcam habilita window.__vista([x,y,z],[mx,my,mz]) para mover la cámara
   useEffect(() => {
     if (!new URLSearchParams(location.search).has('debugcam')) return;

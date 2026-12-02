@@ -9,6 +9,7 @@ import { Dashboard } from './ui/Dashboard';
 import { CommsPanel } from './ui/CommsPanel';
 import { AgentPanel } from './ui/AgentPanel';
 import { Bandeja } from './ui/Bandeja';
+import { useBandejaSync } from './core/bandeja';
 import { ChatWindow } from './ui/ChatWindow';
 import { Charla } from './ui/Charla';
 import { EN_NUBE, useOmen, useVisible } from './core/omen';
@@ -24,6 +25,7 @@ export default function App() {
   const menuOpen = useOffice((s) => s.menuOpen);
   const dashboardOpen = useOffice((s) => s.dashboardOpen);
   const shot = useOffice((s) => s.shot);
+  useBandejaSync();
   const verDecisiones = useVisible('decisiones');
   const verCanal = useVisible('canal');
   const historial = useOmen((o) => o.historial);
