@@ -1,4 +1,5 @@
 // The office building, made of Synty POLYGON Office pieces placed on the floor plan in world/layout.ts.
+import { Luces } from './Luces';
 import { Suspense, useEffect, useMemo, useRef } from 'react';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -238,10 +239,12 @@ function Outside() {
     <group>
       <Slab />
       <City />
-      <Prop name="Outdoor_Seat_01" position={[-2, 0, FLOOR.maxZ + 3.4]} rot={Math.PI} />
-      <Prop name="Plant_09" position={[-6, 0, FLOOR.maxZ + 4.6]} />
-      <Prop name="Plant_10" position={[6, 0, FLOOR.maxZ + 4.6]} />
-      <Prop name="Plant_13" position={[14, 0, FLOOR.maxZ + 4.6]} />
+      <Luces />
+      {/* fachada de los baños hacia el balcón: un revestimiento liso por fuera (antes se veían parpadear los cubículos pegados a la pared) */}
+      <mesh position={[0, 1.495, 15.03]} receiveShadow>
+        <boxGeometry args={[5, 2.99, 0.05]} />
+        <meshStandardMaterial color="#c4bdb2" roughness={0.9} />
+      </mesh>
     </group>
   );
 }
@@ -345,7 +348,42 @@ function MeetingScreen() {
   );
 }
 
-function WallSign({ position, light = false, width = 2.9 }: { position: [number, number, number]; light?: boolean; width?: number }) {
+/** OMEN: el logo del estudio donde antes decía "AGENT OFFICE" (SVG de marca rasterizado por el navegador). */
+const LOGO_ASPECT = { 'isologo-claro': 1080 / 575.2, 'logo-claro': 1080 / 126, 'logo-oscuro': 1080 / 126 } as const;
+type LogoVariante = keyof typeof LOGO_ASPECT;
+const logoTex = new Map<LogoVariante, THREE.Texture>();
+function useLogo(v: LogoVariante) {
+  return useMemo(() => {
+    let t = logoTex.get(v);
+    if (!t) {
+      t = new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}icons/${v}.svg`);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = 4;
+      logoTex.set(v, t);
+    }
+    return t;
+  }, [v]);
+}
+function LogoSign({ position, variante, width, rot = 0, placa }: { position: [number, number, number]; variante: LogoVariante; width: number; rot?: number; placa?: string }) {
+  const tex = useLogo(variante);
+  const h = width / LOGO_ASPECT[variante];
+  return (
+    <group position={position} rotation={[0, rot, 0]}>
+      {placa && (
+        <mesh position={[0, 0, -0.035]}>
+          <boxGeometry args={[width + 0.36, h + 0.3, 0.05]} />
+          <meshStandardMaterial color={placa} roughness={0.6} />
+        </mesh>
+      )}
+      <mesh>
+        <planeGeometry args={[width, h]} />
+        <meshBasicMaterial map={tex} transparent toneMapped={false} depthWrite={false} />
+      </mesh>
+    </group>
+  );
+}
+
+export function WallSign({ position, light = false, width = 2.9 }: { position: [number, number, number]; light?: boolean; width?: number }) {
   const tex = useCanvasTexture(1024, 200, (ctx) => {
     ctx.font = `800 92px ${FONT}`;
     ctx.fillStyle = light ? '#fff6ea' : '#1d2433';
@@ -594,8 +632,9 @@ function Reception() {
       <Prop name="Desk_06" position={[r.x, 0, r.z]} />
       <Prop name="B:FeatureWall_Wood_01" position={[-17.5, 0, 5.02]} />
       <Prop name="B:FeatureWall_Wood_01" position={[-15, 0, 5.02]} />
-      <WallSign position={[-14.6, 2.15, 5.26]} light width={4.2} />
-      <WallSign position={[-15, 3.23, 17.73]} light width={2.6} />
+      <LogoSign position={[-15.2, 2.02, 5.27]} variante="isologo-claro" width={1.9} />
+      {/* cartel sobre la entrada, en la fachada */}
+      <LogoSign position={[-15, 2.66, 15.2]} variante="logo-claro" width={2.5} placa="#171715" />
       {/* Desk_06 is L-shaped: work surface (0.75) along z -0.2..0.5 and a left wing; a narrow raised counter (0.93) on the visitor side */}
       <Prop name="Plant_Flowers_01" position={[r.x + 1.5, 0.75, r.z - 0.05]} />
       <Prop name="Rug_05" position={[-18.2, 0.005, 11.0]} rot={Math.PI / 2} />
@@ -660,7 +699,7 @@ function Workspace() {
       {AGENT_IDS.filter((id) => id !== 'manager').map((id) => <Workstation key={id} id={id} x={DESKS[id].x} z={DESKS[id].z} />)}
       {STAFF_DESKS.map((d, i) => <StaffDesk key={i} x={d.x} z={d.z} seed={i + 2} empty={i % 4 === 3} />)}
       <Whiteboard />
-      <WallSign position={[WHITEBOARD.x, 2.84, WHITEBOARD.z + 0.05]} />
+      <LogoSign position={[WHITEBOARD.x, 2.74, WHITEBOARD.z + 0.06]} variante="logo-claro" width={2.2} />
       {[2.2, 2.9, 3.6, 4.3].map((z, i) => <Prop key={z} name={i % 2 ? 'Cabinets_03' : 'Cabinets_01'} position={[19.62, 0, z]} rot={-Math.PI / 2} />)}
       <Prop name="PaperTray_01_Full_01" position={[19.62, 1.51, 2.2]} rot={-Math.PI / 2} />
       <Prop name="Photocopier_01" position={[16.5, 0, 12.8]} rot={Math.PI} />

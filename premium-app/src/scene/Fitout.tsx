@@ -1,5 +1,6 @@
 // The rest of the Synty POLYGON Office pack: restrooms, the small things that make each room lived-in,
 // the outside of the building, and (only when walking around inside) the ceiling.
+import { POSTES } from './Luces';
 import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -18,15 +19,15 @@ const Items = ({ list }: { list: Item[] }) => (
 // ------------------------------------------------------------------ restrooms (women's x -2.5..0, men's x 0..2.5, z 10..15)
 const RESTROOMS: Item[] = [
   // women's: two stalls at the back, vanity on the west wall
-  ['ToiletStalls_01', -2.25, 0, 14.85, P], ['Toilet_01', -0.71, 0, 14.85, P], ['Toilet_01', -1.75, 0, 14.85, P],
-  ['Toilet_Paper_01', -0.35, 0.7, 14.85, P], ['Toilet_Paper_02', -1.35, 0.85, 14.85, P],
+  ['ToiletStalls_01', -2.25, 0, 14.79, P], ['Toilet_01', -0.71, 0, 14.79, P], ['Toilet_01', -1.75, 0, 14.79, P],
+  ['Toilet_Paper_01', -0.35, 0.7, 14.79, P], ['Toilet_Paper_02', -1.35, 0.85, 14.79, P],
   ['Bathroom_Sink_01', -2.5, 0, 12.9, H], ['Bathroom_Mirror_01', -2.48, 0, 12.9, H], ['Bathroom_Light_01', -2.48, 2.95, 12.9, H],
   ['Soap_Dispenser_01', -2.5, 1.0, 13.05, H], ['Flowers_02', -2.1, 0.95, 10.6, 0.4],
   ['HandDryer_02', 0, 1.25, 10.7, -H], ['PaperTowel_Dispenser_01', -0.3, 1.3, 10.0], ['Bin_03', -0.35, 0, 10.45],
   ['Sign_Toilets_Female_01', -1.25, 2.3, 9.84, P], ['Sign_Toilets_Disabled_01', -2.15, 1.6, 9.84, P],
   // men's: urinals on the east wall, vanity on the divider, stalls at the back
-  ['ToiletStalls_01', 0.3, 0, 14.85, P], ['Toilet_01', 0.8, 0, 14.85, P], ['Toilet_01', 1.84, 0, 14.85, P],
-  ['Toilet_Paper_01', 1.2, 0.7, 14.85, P], ['Toilet_Paper_01', 2.2, 0.7, 14.85, P], ['Sign_OutofOrder_01', 1.84, 1.35, 13.28, P],
+  ['ToiletStalls_01', 0.3, 0, 14.79, P], ['Toilet_01', 0.8, 0, 14.79, P], ['Toilet_01', 1.84, 0, 14.79, P],
+  ['Toilet_Paper_01', 1.2, 0.7, 14.79, P], ['Toilet_Paper_01', 2.2, 0.7, 14.79, P], ['Sign_OutofOrder_01', 1.84, 1.35, 13.28, P],
   ['Bathroom_Sink_02', 0.15, 0, 12.9, H], ['Bathroom_Mirror_01', 0.17, 0, 12.9, H], ['Bathroom_Light_01', 0.17, 2.95, 12.9, H],
   ['Soap_Dispenser_01', 0.15, 1.0, 13.05, H], ['Urinal_02', 2.5, 0, 11.7, -H], ['HandDryer_01', 2.2, 0, 10.0], ['Bin_03', 0.55, 0, 13.05],
   ['Sign_Toilets_Male_01', 1.25, 2.3, 9.84, P],
@@ -266,7 +267,7 @@ export const YARD: Item[] = [
 
 
 // OMEN: sin caños, ductos, garrafas, bicicleteros ni postes: la oficina está en un piso alto.
-const DROP = /^(Spouting|BikeStand|Benchseat|Trashbin|Rubbish|Concrete_Cube|Pole_01|Sculpture|Aircon|B:WeatherCover|B:Pillar_Metal|B:Floor_Concrete|B:Window_Net)/;
+const DROP = /^(Spouting|BikeStand|Benchseat|Trashbin|Rubbish|Concrete_Cube|Pole_01|Sculpture|Aircon|B:WeatherCover|B:Pillar_Metal|B:Floor_Concrete|B:Window_Net|B:Window_Cover|B:Floor_Wood_01$|Table_Conference_02$|Table_Round_01$|Chair_04$|Plant_07$)/;
 const OUTSIDE_OMEN = OUTSIDE.filter((it) => !DROP.test(it[0]));
 
 /** Balcón y terrazas: el mismo deck de madera en todo el perímetro de la losa, plantas a lo largo de la baranda,
@@ -274,30 +275,72 @@ const OUTSIDE_OMEN = OUTSIDE.filter((it) => !DROP.test(it[0]));
 const FUERA = (x: number, z: number) => !(x >= -20 && x < 20 && z >= -15 && z < 15) && !(x >= 20 && x < 30 && z >= -15 && z < -2.5);
 const DECK: Item[] = [];
 for (let x = -27.5; x < 32.5; x += 2.5) for (let z = -17.5; z < 20; z += 2.5) if (FUERA(x + 1.25, z + 1.25)) DECK.push(['B:Floor_Wood_01', x, 0.012, z]);
-const MACETAS = ['Plant_09', 'Plant_13', 'Plant_10', 'Plant_Flowers_01', 'Plant_11', 'Plant_14', 'Plant_12', 'Plant_Flowers_02', 'Plant_06'];
-const BORDE: Item[] = [];
-let iMaceta = 0;
-for (let x = -26.5; x <= 32; x += 3.2) { BORDE.push([MACETAS[iMaceta++ % MACETAS.length], x, 0, -18.25]); BORDE.push([MACETAS[iMaceta++ % MACETAS.length], x + 1.6, 0, 19.75]); }
-for (let z = -15.5; z <= 18; z += 3.2) { BORDE.push([MACETAS[iMaceta++ % MACETAS.length], -27.3, 0, z]); BORDE.push([MACETAS[iMaceta++ % MACETAS.length], 32.3, 0, z + 1.6]); }
-const TERRACE: Item[] = [
-  ...DECK,
-  ...BORDE.filter(([, x, , z]) => !(x > -25.8 && x < -20 && z > 4 && z < 12.5)), // no tapar la pérgola oeste
-  // terraza este: living, puffs y mesa con sillas
-  ['Couch_02', 25.2, 0, 3.4, P], ['Couch_02', 25.2, 0, 7.6], ['Table_Round_01', 25.2, 0, 5.5],
-  ['Chair_BeanBag_01', 22.4, 0, 11.5], ['Chair_BeanBag_03', 24.2, 0, 12.6], ['Chair_BeanBag_02', 28.6, 0, 12.0],
-  ['Table_Round_01', 29.0, 0, 1.0], ['Chair_04', 29.0, 0, 0.1], ['Chair_04', 29.0, 0, 1.9, P],
-  ['Plant_09', 21.0, 0, -1.6], ['Plant_11', 21.0, 0, 5.5], ['Small_Hedge_01', 30.5, 0, 9.5, H],
-  // balcón norte: dos rincones para sentarse mirando la ciudad
-  ['Couch_03', -8.0, 0, -17.0], ['Table_Round_01', -8.0, 0, -15.9], ['Plant_13', -10.2, 0, -16.6],
-  ['Couch_03', 8.0, 0, -17.0], ['Table_Round_01', 8.0, 0, -15.9], ['Plant_09', 10.2, 0, -16.6],
-  ['Outdoor_Seat_01', 24.5, 0, -17.2], ['Outdoor_Seat_01', 0, 0, -17.2],
-  // balcón sur (frente): mesas altas y asientos
-  ['Table_Round_01', 9.0, 0, 17.6], ['Chair_04', 9.0, 0, 16.8], ['Chair_04', 9.0, 0, 18.4, P],
-  ['Table_Round_01', 16.0, 0, 17.6], ['Chair_04', 16.0, 0, 16.8], ['Chair_04', 16.0, 0, 18.4, P],
-  ['Chair_BeanBag_04', -8.5, 0, 18.0], ['Chair_BeanBag_02', -7.0, 0, 18.6],
-  // terraza oeste: más verde alrededor de la pérgola
-  ['Plant_13', -26.8, 0, 12.6], ['Plant_09', -26.8, 0, 4.2], ['Couch_01', -24.5, 0, -6.0, H], ['Table_Round_01', -23.2, 0, -6.0],
+/** Muebles de las terrazas. Criterio: todo lo de afuera es para descansar, comer o jugar (nada de sillas con rueditas).
+ *  Oeste, junto a la cocina: barra de comida y la mesa larga bajo la pérgola. Este: juegos (arcades, pool, ping-pong, metegol)
+ *  y livings. Frente (sur): livings mirando la ciudad y otra mesa larga. Norte: miradores con bancos. */
+const BAR_Z = [0, 1, 2, 3];
+export const MUEBLES_AFUERA: Item[] = [
+  // ---- oeste: barra de comida (mostrador mirando al oeste, banquetas del lado de afuera)
+  ...BAR_Z.map((z): Item => ['Kitchen_Counter_01', -22.6, 0, z, -H]),
+  ...BAR_Z.map((z): Item => ['Chair_11', -24.3, 0, z - 0.5]),
+  ['Donut_Box_01', -23.1, 0.95, -0.55, 0.3], ['FruitBowl_01', -23.15, 0.95, 0.4], ['Cake_01', -23.1, 0.95, 1.45],
+  ['Coffee_Tray_01_Full', -23.15, 0.95, 2.3], ['Sandwich_01', -23.25, 0.95, 2.85, 0.4], ['Sandwich_02', -22.95, 0.95, 2.7, -0.3],
+  ['Bottle_01', -22.85, 0.95, 0.05], ['Bottle_01', -22.8, 0.95, 0.2], ['Cup_Paper_01', -23.0, 0.95, -0.15],
+  ['VendingMachine_01', -20.6, 0, -1.6, -H], ['MiniFridge_01', -20.55, 0, 3.6, -H],
+  // ---- oeste: mesa larga bajo la pérgola
+  ['Table_Conference_02', -23.5, 0, 7.5, H],
+  ...[6.0, 7.0, 8.0, 9.0].flatMap((z): Item[] => [['Chair_01', -24.65, 0, z, H], ['Chair_01', -22.35, 0, z, -H]]),
+  ['Pot_01', -23.5, 0.75, 7.1], ['Bottle_01', -23.4, 0.75, 8.3], ['Bottle_01', -23.65, 0.75, 6.4], ['FruitBowl_01', -23.5, 0.75, 8.9],
+  // ---- oeste: living al norte de la barra
+  ['Couch_02', -26.9, 0, -8.0, H], ['CoffeeTable_02', -25.75, 0, -8.0, H], ['Couch_06', -24.5, 0, -8.7, -H], ['Couch_06', -24.5, 0, -7.3, -H],
+  ['Chair_BeanBag_01', -24.6, 0, -12.6], ['Chair_BeanBag_03', -26.2, 0, -13.4], ['Speaker_Bluetooth_01', -25.75, 0.51, -7.8],
+  // ---- oeste: rincón sur
+  ['Couch_03', -24.0, 0, 18.9, P], ['CoffeeTable_01', -24.0, 0, 17.9], ['Chair_BeanBag_02', -25.6, 0, 16.9], ['Chair_BeanBag_04', -22.4, 0, 16.9],
+
+  // ---- este: juegos. Arcades y rockola contra la pared del ala, de frente al patio
+  ['ArcadeMachine_01', 21.2, 0, -1.95], ['ArcadeMachine_01', 22.3, 0, -1.95], ['ArcadeMachine_01', 23.4, 0, -1.95],
+  ['Jukebox_01', 25.1, 0, -2.0],
+  ['PoolTable_02', 26.6, 0, 4.0], ['PoolCue_01', 26.2, 0.89, 3.6, 0.2], ['PoolTriangle_01', 27.6, 0.89, 4.1], ['PoolBall_01', 25.7, 0.89, 4.3],
+  ['TableFootball_01', 22.0, 0, 4.0, H], ['TableFootball_Ball_01', 22.0, 0.82, 4.0],
+  ['TableTennis_01', 25.0, 0, 10.6, H], ['TableTennis_Paddle_01', 24.6, 0.77, 9.4, 0.5], ['TableTennis_Paddle_01', 25.4, 0.77, 11.8, 2.2], ['TableTennis_Ball_01', 25.1, 0.77, 10.0],
+  // ---- este: livings
+  ['Couch_02', 31.8, 0, 10.5, -H], ['CoffeeTable_02', 30.55, 0, 10.5, H], ['Chair_BeanBag_01', 29.3, 0, 9.5], ['Chair_BeanBag_03', 29.3, 0, 11.5],
+  ['Couch_03', 27.0, 0, 18.9, P], ['CoffeeTable_01', 27.0, 0, 17.8], ['Couch_06', 25.4, 0, 17.6, H], ['Couch_06', 28.6, 0, 17.6, -H],
+  ['Chair_BeanBag_02', 22.0, 0, 16.6], ['Chair_BeanBag_04', 23.3, 0, 17.8], ['Speaker_Bluetooth_02', 27.1, 0.42, 17.7],
+  // ---- este: franja al lado del ala (mirador)
+  ['Outdoor_Seat_01', 31.6, 0, -9.0, H], ['Plant_14', 32.0, 0, -15.6], ['Tree_Round_01', 31.9, 0, -4.2],
+
+  // ---- frente (sur): livings mirando la ciudad y una mesa larga
+  ...[-6, 6].flatMap((x): Item[] => [
+    ['Couch_03', x, 0, 16.5], ['CoffeeTable_02', x, 0, 17.6], ['Couch_06', x - 0.9, 0, 18.7, P], ['Couch_06', x + 0.9, 0, 18.7, P],
+  ]),
+  ['Table_Conference_02', 14.0, 0, 17.8],
+  ...[12.5, 13.5, 14.5, 15.5].flatMap((x): Item[] => [['Chair_01', x, 0, 16.75], ['Chair_01', x, 0, 18.85, P]]),
+  ['FruitBowl_01', 13.2, 0.75, 17.8], ['Bottle_01', 14.6, 0.75, 17.7], ['Bottle_01', 14.8, 0.75, 17.95], ['Cup_Paper_01', 15.4, 0.75, 17.6],
+  ['Chair_BeanBag_01', -10.2, 0, 18.4], ['Chair_BeanBag_03', 0.4, 0, 18.6],
+
+  // ---- norte: miradores con bancos mirando afuera
+  ['Outdoor_Seat_01', -9.0, 0, -16.6, P], ['Outdoor_Seat_01', 9.0, 0, -16.6, P], ['Outdoor_Seat_01', 23.0, 0, -16.6, P],
+  ['Chair_BeanBag_02', 0.6, 0, -17.2], ['Chair_BeanBag_04', -0.8, 0, -17.6],
+
+  // ---- palmeras y árboles en las esquinas y entre zonas
+  ['Plant_14', -26.9, 0, -17.8], ['Plant_14', -26.9, 0, 19.4], ['Plant_14', -26.9, 0, 12.5], ['Plant_14', -21.0, 0, -4.5],
+  ['Plant_14', 32.0, 0, -1.6], ['Plant_14', 32.2, 0, 19.4], ['Plant_14', 21.0, 0, 19.4], ['Plant_14', 32.2, 0, 14.6],
+  ['Plant_14', -2.6, 0, 19.4], ['Plant_14', 10.0, 0, 19.4], ['Plant_14', -18.4, 0, 19.4],
+  ['Plant_14', -16.0, 0, -17.8], ['Plant_14', 2.0, 0, -17.8], ['Plant_14', 16.0, 0, -17.8],
+  ['Tree_Round_01', -27.0, 0, 3.0], ['Tree_Round_01', -27.0, 0, -3.5], ['Tree_Round_01', 32.3, 0, 6.0],
 ];
+
+/** Macetas a lo largo de la baranda, salvo donde hay muebles o luces cerca. */
+const MACETAS = ['Plant_09', 'Plant_13', 'Plant_10', 'Plant_Flowers_01', 'Plant_11', 'Plant_12', 'Plant_Flowers_02', 'Plant_06'];
+const BORDE_TODO: Item[] = [];
+let iMaceta = 0;
+for (let x = -26.5; x <= 32; x += 3.2) { BORDE_TODO.push([MACETAS[iMaceta++ % MACETAS.length], x, 0, -18.25]); BORDE_TODO.push([MACETAS[iMaceta++ % MACETAS.length], x + 1.6, 0, 19.75]); }
+for (let z = -15.5; z <= 18; z += 3.2) { BORDE_TODO.push([MACETAS[iMaceta++ % MACETAS.length], -27.3, 0, z]); BORDE_TODO.push([MACETAS[iMaceta++ % MACETAS.length], 32.3, 0, z + 1.6]); }
+const lejos = ([, x, , z]: Item) => MUEBLES_AFUERA.every(([, mx, my, mz]) => my > 0.1 || Math.hypot(mx - x, mz - z) > 1.6)
+  && POSTES.every(([px, pz]) => Math.hypot(px - x, pz - z) > 0.9);
+const BORDE = BORDE_TODO.filter(lejos);
+const TERRACE: Item[] = [...DECK, ...BORDE, ...MUEBLES_AFUERA];
 
 export function Fitout() {
   return (

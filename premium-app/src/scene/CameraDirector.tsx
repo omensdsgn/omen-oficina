@@ -35,6 +35,13 @@ export function CameraDirector() {
   const shotClock = useRef(0);
 
   useEffect(() => { shotClock.current = 0; if (!shotId) shotCamera.active = false; }, [shotId]);
+  // OMEN (solo para revisar): ?debugcam habilita window.__vista([x,y,z],[mx,my,mz]) para mover la cámara
+  useEffect(() => {
+    if (!new URLSearchParams(location.search).has('debugcam')) return;
+    (window as unknown as { __vista: (p: number[], l: number[]) => void }).__vista = (p, l) => {
+      flight.current = { pos: new THREE.Vector3(...p), look: new THREE.Vector3(...l) };
+    };
+  }, []);
 
   useMemo(() => { camera.userData.rig = { pos: camera.position.clone(), look: curLook.current.clone() }; }, [camera]);
 
