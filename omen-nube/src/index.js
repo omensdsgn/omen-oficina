@@ -4,10 +4,13 @@
 // - GET  /api/team    el equipo actual (último Snapshot/Team)
 // - GET  /api/historial?desde=<id>  últimos eventos guardados
 // - todo lo demás: la oficina premium (/premium/) y los modelos (/models/), detrás de Cloudflare Access
-import { DurableObject } from 'cloudflare:workers';
+// - Avisos (entrypoint interno, sin URL pública): omen-brief avisa cuando un cliente envía su brief
+import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers';
 
 const MAX_BODY = 512_000;
 const MAX_EVENTOS = 3000;
+const MAX_AVISOS = 200;
+const corto = (v, n) => (typeof v === 'string' ? v : v == null ? '' : String(v)).slice(0, n);
 
 export class Sala extends DurableObject {
   constructor(ctx, env) {
@@ -17,6 +20,7 @@ export class Sala extends DurableObject {
       CREATE TABLE IF NOT EXISTS estado (k TEXT PRIMARY KEY, v TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS charla (id TEXT PRIMARY KEY, agente TEXT NOT NULL, de TEXT NOT NULL, texto TEXT NOT NULL, ts INTEGER NOT NULL, respondida INTEGER NOT NULL DEFAULT 0);
       CREATE TABLE IF NOT EXISTS decisiones (id TEXT PRIMARY KEY, decision TEXT NOT NULL, nota TEXT, ts INTEGER NOT NULL, aplicada INTEGER NOT NULL DEFAULT 0);
+      CREATE TABLE IF NOT EXISTS avisos (id TEXT PRIMARY KEY, tipo TEXT NOT NULL, datos TEXT NOT NULL, ts INTEGER NOT NULL, visto INTEGER NOT NULL DEFAULT 0);
     `);
     // los "ping" del navegador se contestan sin despertar al objeto
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
@@ -36,6 +40,28 @@ export class Sala extends DurableObject {
     const msg = JSON.stringify([ev]);
     for (const ws of this.ctx.getWebSockets()) { try { ws.send(msg); } catch { /* cerrada */ } }
   }
+  avisos(soloSinVer, limite = 30) {
+    return this.ctx.storage.sql.exec(`SELECT id, tipo, datos, ts, visto FROM avisos ${soloSinVer ? 'WHERE visto = 0' : ''} ORDER BY ts DESC LIMIT ?`, limite).toArray()
+      .map((f) => ({ id: f.id, tipo: f.tipo, ts: f.ts, visto: !!f.visto, ...JSON.parse(f.datos) }));
+  }
+
+  /** Lo llama omen-brief (por el entrypoint Avisos) cuando un cliente envía su brief. Reenviarlo actualiza el mismo aviso. */
+  briefRecibido(b = {}) {
+    const ref = corto(b.id, 40).trim();
+    if (!ref) return { ok: false, error: 'Falta el id' };
+    const link = /^https:\/\//.test(b.link ?? '') ? corto(b.link, 300) : null;
+    const datos = {
+      ref, cliente: corto(b.cliente, 200), contacto: corto(b.contacto, 300), link,
+      servicios: Array.isArray(b.servicios) ? b.servicios.slice(0, 12).map((x) => corto(x, 60)) : [],
+      resumen: corto(b.resumen, 4000),
+    };
+    const id = `brief:${ref}`, ts = Date.now();
+    this.ctx.storage.sql.exec(`INSERT OR REPLACE INTO avisos (id, tipo, datos, ts, visto) VALUES (?, 'brief', ?, ?, 0)`, id, JSON.stringify(datos), ts);
+    this.ctx.storage.sql.exec(`DELETE FROM avisos WHERE id NOT IN (SELECT id FROM avisos ORDER BY ts DESC LIMIT ?)`, MAX_AVISOS);
+    this.avisar({ hook: 'Aviso', tipo: 'brief', id, ts });
+    return { ok: true };
+  }
+
   decisiones(soloPendientes) {
     return this.ctx.storage.sql.exec(`SELECT id, decision, nota, ts, aplicada FROM decisiones ${soloPendientes ? 'WHERE aplicada = 0' : ''} ORDER BY ts`).toArray();
   }
@@ -45,7 +71,13 @@ export class Sala extends DurableObject {
 
     // ---- Bandeja: lo que espera la decisión de Matías (lo publica el equipo; persiste hasta que decide) ----
     if (url.pathname === '/api/bandeja' && req.method === 'GET') {
-      return Response.json({ bandeja: this.leer('bandeja', { items: [], ts: null }), resumenes: this.leer('resumenes', []), decisiones: this.decisiones(false) });
+      return Response.json({ bandeja: this.leer('bandeja', { items: [], ts: null }), resumenes: this.leer('resumenes', []), decisiones: this.decisiones(false), avisos: this.avisos(true) });
+    }
+    if (url.pathname === '/api/bandeja/aviso' && req.method === 'POST') {
+      const { id } = await req.json().catch(() => ({}));
+      if (!id) return new Response('Falta el id', { status: 400 });
+      this.ctx.storage.sql.exec(`UPDATE avisos SET visto = 1 WHERE id = ?`, String(id).slice(0, 80));
+      return Response.json({ ok: true });
     }
     if (url.pathname === '/api/bandeja/decision' && req.method === 'POST') {
       const { id, decision, nota } = await req.json();
@@ -96,6 +128,9 @@ export class Sala extends DurableObject {
     }
 
     // ---- Lado del equipo (con la clave, por /api/ingest/...) ----
+    if (url.pathname === '/api/ingest/avisos' && req.method === 'GET') {
+      return Response.json({ avisos: this.avisos(false, 20) });
+    }
     if (url.pathname === '/api/ingest/decisiones' && req.method === 'GET') {
       return Response.json({ decisiones: this.decisiones(true) });
     }
@@ -207,6 +242,14 @@ async function accesoValido(req, env) {
     return await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64url(s), new TextEncoder().encode(`${h}.${p}`));
   } catch {
     return false;
+  }
+}
+
+// ---------- Enlace interno con omen-brief ----------
+// Se usa con un "service binding" desde el Worker de los briefs: no tiene URL, no se puede llamar desde internet.
+export class Avisos extends WorkerEntrypoint {
+  async briefRecibido(brief) {
+    return this.env.SALA.get(this.env.SALA.idFromName('oficina')).briefRecibido(brief);
   }
 }
 

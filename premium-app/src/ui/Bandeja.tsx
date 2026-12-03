@@ -3,7 +3,7 @@
 // en su próxima corrida. Solo existe en la nube (oficina.omenstu.com).
 import { useState } from 'react';
 import { EN_NUBE } from '../core/omen';
-import { useBandeja, type Decision, type ItemBandeja } from '../core/bandeja';
+import { useBandeja, type Aviso, type Decision, type ItemBandeja } from '../core/bandeja';
 import { Minimizar } from './common';
 const LIMA = '#A3D801';
 const hora = (ts: number) => new Date(ts).toLocaleString('es-AR', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
@@ -51,7 +51,8 @@ export function Bandeja({ fill = false }: { fill?: boolean }) {
   const items = datos?.bandeja.items ?? [];
   const dec = new Map((datos?.decisiones ?? []).filter((d) => d.decision !== 'pedido').map((d) => [d.id, d]));
   const pedidos = (datos?.decisiones ?? []).filter((d) => d.decision === 'pedido' && !d.aplicada);
-  const pendientes = items.filter((i) => !dec.has(i.id)).length;
+  const avisos = datos?.avisos ?? [];
+  const pendientes = items.filter((i) => !dec.has(i.id)).length + avisos.length;
   const resumen = datos?.resumenes?.[0];
 
   return (
@@ -83,11 +84,35 @@ export function Bandeja({ fill = false }: { fill?: boolean }) {
               <div className="whitespace-pre-line">{resumen.texto}</div>
             </div>
           )}
-          {!items.length && <p className="text-[12.5px] text-white/50">Nada pendiente. Cuando el equipo termine algo, aparece acá y queda hasta que decidas.</p>}
+          {avisos.map((a) => <AvisoBrief key={a.id} a={a} />)}
+          {!items.length && !avisos.length && <p className="text-[12.5px] text-white/50">Nada pendiente. Cuando el equipo termine algo, aparece acá y queda hasta que decidas.</p>}
           {items.map((it) => <ItemPendiente key={it.id} it={it} d={dec.get(it.id)} />)}
           {datos?.bandeja.ts && <p className="text-[10.5px] text-white/35">Actualizado {hora(datos.bandeja.ts)}</p>}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Un cliente envió su brief: se ve hasta tocar "Listo". "Ver respuestas" abre el panel de briefs en ese brief. */
+function AvisoBrief({ a }: { a: Aviso }) {
+  const enviando = useBandeja((b) => b.enviando);
+  const listo = useBandeja((b) => b.listo);
+  const [ver, setVer] = useState(false);
+  return (
+    <div className="rounded-xl border px-3 py-2.5 text-[#fafaf8]" style={{ borderColor: 'rgba(163,216,1,.45)', background: 'rgba(163,216,1,.06)' }}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="text-[13.5px] font-bold leading-snug">Brief recibido · {a.cliente}</div>
+        <span className="shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-bold text-[#171715]" style={{ background: LIMA }}>{a.ref}</span>
+      </div>
+      {a.servicios.length > 0 && <p className="mt-1 text-[12.5px] leading-snug text-white/75">{a.servicios.join(' · ')}</p>}
+      {a.contacto && <p className="mt-0.5 text-[12px] leading-snug text-white/55">{a.contacto} · {hora(a.ts)}</p>}
+      {ver && a.resumen && <div className="mt-2 max-h-[36vh] overflow-y-auto whitespace-pre-line rounded-lg bg-black/25 px-2.5 py-2 text-[12px] leading-snug text-white/80 scroll-thin">{a.resumen}</div>}
+      <div className="mt-2 flex flex-wrap gap-2">
+        {a.link && <a href={a.link} target="_blank" rel="noopener" className="rounded-full px-3.5 py-1 text-[12.5px] font-bold text-[#171715] active:scale-95" style={{ background: LIMA }}>Ver respuestas</a>}
+        {a.resumen && <button type="button" onClick={() => setVer((v) => !v)} className="rounded-full border border-white/25 px-3.5 py-1 text-[12.5px] active:scale-95">{ver ? 'Ocultar resumen' : 'Resumen'}</button>}
+        <button type="button" disabled={enviando === a.id} onClick={() => listo(a.id)} className="rounded-full px-2.5 py-1 text-[12.5px] text-white/50 active:scale-95">Listo</button>
+      </div>
     </div>
   );
 }

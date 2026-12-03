@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "publicar": "wrangler deploy",
-    "puente": "node puente/puente.mjs"
+    "puente": "node puente/puente.mjs",
+    "test": "node --no-warnings --import ./tests/registrar.mjs --test \"tests/*.test.mjs\""
   },
   "devDependencies": {
     "wrangler": "^4.169.1"
