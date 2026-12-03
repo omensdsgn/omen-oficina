@@ -8,7 +8,7 @@ import { useOffice } from '../store/useOffice';
 import type { AgentId } from '../core/types';
 import { PROFILES } from '../core/agents';
 import { roleOf } from '../core/plugin/team';
-import { useDictado } from '../core/voz';
+import { Microfono } from './Microfono';
 import { AgentBadge } from './common';
 
 type Msg = { id: string; de: 'matias' | 'agente'; texto: string; ts: number; respondida?: number };
@@ -32,7 +32,6 @@ export function Charla({ id }: { id: AgentId }) {
   const [aviso, setAviso] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const lista = useRef<HTMLDivElement>(null);
-  const { dictar, escuchando, disponible } = useDictado((t) => setTexto((x) => (x ? `${x} ${t}` : t)));
 
   const cargar = useCallback(() => {
     fetch(`/api/charla?agente=${encodeURIComponent(rol)}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => j && setMsgs(j.mensajes)).catch(() => {});
@@ -80,7 +79,7 @@ export function Charla({ id }: { id: AgentId }) {
           <textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={2} placeholder={`Escribile a ${p.name}…`}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviar(); } }}
             className="min-w-0 flex-1 resize-none rounded-xl border border-white/15 bg-black/30 px-3 py-2 text-[14px] outline-none focus:border-[#A3D801]" />
-          {disponible && <button type="button" onClick={dictar} title="Dictar" className={`shrink-0 rounded-xl border px-3 text-[18px] ${escuchando ? 'animate-pulse border-[#A3D801]' : 'border-white/20'}`}>🎤</button>}
+          <Microfono onTexto={(t) => setTexto((x) => (x ? `${x} ${t}` : t))} />
           <button type="button" disabled={!texto.trim() || enviando} onClick={enviar} className="shrink-0 rounded-xl px-4 text-[14px] font-bold text-[#171715] disabled:opacity-40" style={{ background: LIMA }}>Enviar</button>
         </div>
         {aviso && <p className="mt-1.5 text-[12px] text-white/60">{aviso}</p>}

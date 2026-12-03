@@ -8,7 +8,7 @@ import { TopBar } from './ui/TopBar';
 import { Dashboard } from './ui/Dashboard';
 import { CommsPanel } from './ui/CommsPanel';
 import { AgentPanel } from './ui/AgentPanel';
-import { Bandeja } from './ui/Bandeja';
+import { Bandeja, ItemGrande } from './ui/Bandeja';
 import { useBandejaSync } from './core/bandeja';
 import { ChatWindow } from './ui/ChatWindow';
 import { Charla } from './ui/Charla';
@@ -116,6 +116,7 @@ export default function App() {
 
       {mode === 'life' && <LifeHud />}
       <AnimatePresence>{historial && <Historial key="historial" />}</AnimatePresence>
+      <ItemGrande />
 
       <div className="pointer-events-none fixed bottom-20 left-1/2 z-30 -translate-x-1/2">
         <AnimatePresence>{chatWith && (EN_NUBE ? <Charla key={chatWith} id={chatWith} /> : <ChatWindow key={chatWith} id={chatWith} />)}</AnimatePresence>

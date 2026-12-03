@@ -26,6 +26,9 @@ type Omen = {
   mostrarTodos: (ver: boolean) => void;
   historial: boolean;
   verHistorial: (v: boolean) => void;
+  /** pendiente abierto en grande */
+  itemAbierto: string | null;
+  abrirItem: (id: string | null) => void;
 };
 
 export const PANELES: { id: string; nombre: string }[] = [
@@ -63,6 +66,8 @@ export const useOmen = create<Omen>((set, get) => ({
   },
   historial: false,
   verHistorial: (historial) => set({ historial }),
+  itemAbierto: null,
+  abrirItem: (itemAbierto) => set({ itemAbierto }),
 }));
 
 /** ¿está visible este panel? */
